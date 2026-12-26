@@ -7,3 +7,6 @@ __pycache__/
 
 # Blender 临时产物
 *.blend1
+
+# 临时分享包
+.trae-html-share-packages/
