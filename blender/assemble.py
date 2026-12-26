@@ -57,3 +57,13 @@ for name in ("star3d.html", "星枢共振3D.html"):
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
     print("BUILD_OK", name, "%.1f MB" % (os.path.getsize(out) / 1024 / 1024))
+
+# 4) GitHub Pages（docs 目录，分支部署）
+docs = os.path.join(ROOT, "docs")
+os.makedirs(docs, exist_ok=True)
+with open(os.path.join(docs, "index.html"), "w", encoding="utf-8") as f:
+    f.write(html)
+nojekyll = os.path.join(docs, ".nojekyll")
+if not os.path.exists(nojekyll):
+    open(nojekyll, "w").close()
+print("PAGES_OK docs/index.html")
