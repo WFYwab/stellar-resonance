@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -73,6 +73,10 @@
   .menu-btn { padding: 14px 48px; font-size: 18px; background: linear-gradient(135deg, #2a4a8a, #4a6aaa); border: 1px solid #5fb0ff; border-radius: 8px; color: #fff; cursor: pointer; margin: 8px; transition: all 0.2s; letter-spacing: 4px; }
   .menu-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(95,176,255,0.4); }
   /* 英雄选择 */
+  #modePick { display: flex; gap: 10px; margin: 4px 0 2px; }
+  .mode-btn { padding: 8px 22px; font-size: 13px; letter-spacing: 2px; background: rgba(15,22,40,0.9); color: #9bb4d8; border: 1px solid #2a3a5a; border-radius: 6px; cursor: pointer; transition: all 0.15s; }
+  .mode-btn:hover { border-color: #7ec8ff; color: #cfe4ff; }
+  .mode-btn.active { background: linear-gradient(135deg, #2a4a8a, #4a6aaa); border-color: #7ec8ff; color: #fff; box-shadow: 0 0 14px rgba(95,176,255,0.35); }
   #heroPick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 760px; margin: 18px 0 6px; }
   .hp-card { background: rgba(15,22,40,0.85); border: 1px solid #2a3a5a; border-radius: 8px; padding: 8px 6px; cursor: pointer; text-align: center; transition: all 0.15s; }
   .hp-card:hover { border-color: #7ec8ff; transform: translateY(-2px); }
@@ -147,7 +151,10 @@
   <div id="sidePanel" class="panel">
     <h3>脉衡对线</h3>
     <div class="info-row"><span>上路衡值</span><span id="bal1">50</span></div>
+    <div class="info-row" id="midRow" style="display:none"><span>中路衡值</span><span id="bal3">50</span></div>
     <div class="info-row"><span>下路衡值</span><span id="bal2">50</span></div>
+    <div class="info-row" id="aliveRow" style="display:none"><span>我方存活</span><span id="aliveAlly">1/1</span></div>
+    <div class="info-row" id="aliveRow2" style="display:none"><span>敌方存活</span><span id="aliveEnemy">1/1</span></div>
     <h3 style="margin-top:8px;">战况</h3>
     <div class="info-row"><span>占领节点</span><span id="nodeCount">0/6</span></div>
     <div class="info-row"><span>击杀</span><span id="killsVal">0</span></div>
@@ -176,12 +183,18 @@
     <h1>星枢共振</h1>
     <div class="tag3d">3 D 版</div>
     <div class="sub">孤 枢 竞 锋 · 1 v 1</div>
+    <div id="modePick">
+      <button class="mode-btn" data-mode="1v1">1v1 孤枢竞锋</button>
+      <button class="mode-btn" data-mode="5v5">5v5 星枢会战</button>
+    </div>
     <div id="heroPick"></div>
     <button class="menu-btn" id="btnStart">开始对战</button>
     <button class="menu-btn" id="btnHow">玩法说明</button>
     <div id="howto">
-      <h3>星枢共振 3D · 孤枢竞锋</h3>
+      <h3>星枢共振 3D</h3>
       这是一个浮空星台战场：占领<b>脉节点</b>积累<b>共振值</b>，共振值先满 <b>1000</b> 或摧毁敌方<b>星枢核心</b>即获胜。<br>
+      · <b>模式</b>：1v1 孤枢竞锋（双路）／5v5 星枢会战（三路 + 中央星涡 + 南北向高空回廊）。<br>
+      · <b>5v5 编成</b>：你 + 4 名 AI 队友，对抗 5 名 AI 敌人；8 座节点，谁先推平谁赢。<br>
       · <b>脉节点</b>：站上节点读条占领（4秒），已占领节点持续产出共振值并孵化<b>流荧</b>推进。<br>
       · <b>脉衡对线</b>：每路衡值由双方流荧数量拉扯，衡值&gt;50 时可在该路节点<b>撷取星能</b>（G键）；衡值≥80 触发<b>域溢</b>，该路流荧大幅加速。<br>
       · <b>脉息/负荷</b>：技能消耗脉息（自动回复），同时累积负荷；负荷满则<b>过载</b>3秒（无法施法）。<br>
@@ -217,46 +230,114 @@ const HERO_MODELS = {};
 // 星台战场场景资产（由 blender/build_arena.py 导出，构建时注入）
 const ARENA_MODEL = null;
 
-const PLATFORMS = [
-  { id:'allyBase', x:-58, y:0, z:0, r:9 },
-  { id:'enemyBase', x:58, y:0, z:0, r:9 },
-  { id:'T1', x:-30, y:0, z:-18, r:5, node:true, lane:'top' },
-  { id:'T2', x:-2,  y:3, z:-24, r:5, node:true, lane:'top' },
-  { id:'T3', x:28,  y:6, z:-18, r:5, node:true, lane:'top' },
-  { id:'B1', x:-30, y:0, z:18,  r:5, node:true, lane:'bot' },
-  { id:'B2', x:-2,  y:3, z:24,  r:5, node:true, lane:'bot' },
-  { id:'B3', x:28,  y:6, z:18,  r:5, node:true, lane:'bot' },
-  { id:'vortex', x:0, y:8, z:0, r:7 },
-  { id:'corner', x:-30, y:0, z:30, r:3.5 },
-  // —— 第三层：空中回廊（y=10.5，只有高桥可上） ——
-  { id:'skyW',   x:-16, y:10.5, z:0, r:4.5, sky:true },
-  { id:'skyMid', x:0,   y:10.5, z:0, r:6,   sky:true },
-  { id:'skyE',   x:16,  y:10.5, z:0, r:4.5, sky:true },
-];
-const BRIDGES = [
-  { x1:-53, y1:0, z1:-2,  x2:-33, y2:0, z2:-15, w:3 },
-  { x1:-27, y1:0, z1:-20, x2:-5,  y2:3, z2:-22.5, w:3 },
-  { x1:1,   y1:3, z1:-22.5, x2:25, y2:6, z2:-19.5, w:3 },
-  { x1:31,  y1:6, z1:-16, x2:53,  y2:0, z2:-2, w:3 },
-  { x1:-53, y1:0, z1:2,   x2:-33, y2:0, z2:15, w:3 },
-  { x1:-27, y1:0, z1:20,  x2:-5,  y2:3, z2:22.5, w:3 },
-  { x1:1,   y1:3, z1:22.5, x2:25, y2:6, z2:19.5, w:3 },
-  { x1:31,  y1:6, z1:16,  x2:53,  y2:0, z2:2, w:3 },
-  { x1:-1.5,y1:3, z1:-19.5, x2:-0.5, y2:8, z2:-6.5, w:2.6 },
-  { x1:-1.5,y1:3, z1:19.5,  x2:-0.5, y2:8, z2:6.5,  w:2.6 },
-  { x1:-30, y1:0, z1:21,  x2:-30, y2:0, z2:27, w:2.4 },
-  // —— 第三层高桥：内环节点直上空中回廊 ——
-  { x1:28,  y1:6,    z1:-18, x2:16,  y2:10.5, z2:0, w:2.6 },
-  { x1:28,  y1:6,    z1:18,  x2:16,  y2:10.5, z2:0, w:2.6 },
-  { x1:16,  y1:10.5, z1:0,   x2:0,   y2:10.5, z2:0, w:3.2 },
-  { x1:0,   y1:10.5, z1:0,   x2:-16, y2:10.5, z2:0, w:3.2 },
-  { x1:-2,  y1:3,    z1:-24, x2:-16, y2:10.5, z2:0, w:2.6 },
-  { x1:-2,  y1:3,    z1:24,  x2:-16, y2:10.5, z2:0, w:2.6 },
-];
-const WAYPOINTS = {
-  top: [ [-54,0,-2],[-30,0,-18],[-2,3,-24],[28,6,-18],[54,0,-2],[57,0,0] ],
-  bot: [ [-54,0,2],[-30,0,18],[-2,3,24],[28,6,18],[54,0,2],[57,0,0] ],
+// 星台战场场景资产（构建时注入，按模式取用）
+const ARENA_MODELS = {};
+
+const _qs = new URLSearchParams(location.search);
+const MODE = _qs.get('mode') === '5v5' ? '5v5' : '1v1';
+const TEAM_SIZE = MODE === '5v5' ? 5 : 1;
+
+// ==================== 地图数据 ====================
+const MAPS = {
+  '1v1': {
+    platforms: [
+      { id:'allyBase', x:-58, y:0, z:0, r:9 },
+      { id:'enemyBase', x:58, y:0, z:0, r:9 },
+      { id:'T1', x:-30, y:0, z:-18, r:5, node:true, lane:'top' },
+      { id:'T2', x:-2,  y:3, z:-24, r:5, node:true, lane:'top' },
+      { id:'T3', x:28,  y:6, z:-18, r:5, node:true, lane:'top' },
+      { id:'B1', x:-30, y:0, z:18,  r:5, node:true, lane:'bot' },
+      { id:'B2', x:-2,  y:3, z:24,  r:5, node:true, lane:'bot' },
+      { id:'B3', x:28,  y:6, z:18,  r:5, node:true, lane:'bot' },
+      { id:'vortex', x:0, y:8, z:0, r:7 },
+      { id:'corner', x:-30, y:0, z:30, r:3.5 },
+      { id:'skyW',   x:-16, y:10.5, z:0, r:4.5, sky:true },
+      { id:'skyMid', x:0,   y:10.5, z:0, r:6,   sky:true },
+      { id:'skyE',   x:16,  y:10.5, z:0, r:4.5, sky:true },
+    ],
+    bridges: [
+      { x1:-53, y1:0, z1:-2,  x2:-33, y2:0, z2:-15, w:3 },
+      { x1:-27, y1:0, z1:-20, x2:-5,  y2:3, z2:-22.5, w:3 },
+      { x1:1,   y1:3, z1:-22.5, x2:25, y2:6, z2:-19.5, w:3 },
+      { x1:31,  y1:6, z1:-16, x2:53,  y2:0, z2:-2, w:3 },
+      { x1:-53, y1:0, z1:2,   x2:-33, y2:0, z2:15, w:3 },
+      { x1:-27, y1:0, z1:20,  x2:-5,  y2:3, z2:22.5, w:3 },
+      { x1:1,   y1:3, z1:22.5, x2:25, y2:6, z2:19.5, w:3 },
+      { x1:31,  y1:6, z1:16,  x2:53,  y2:0, z2:2, w:3 },
+      { x1:-1.5,y1:3, z1:-19.5, x2:-0.5, y2:8, z2:-6.5, w:2.6 },
+      { x1:-1.5,y1:3, z1:19.5,  x2:-0.5, y2:8, z2:6.5,  w:2.6 },
+      { x1:-30, y1:0, z1:21,  x2:-30, y2:0, z2:27, w:2.4 },
+      { x1:28,  y1:6,    z1:-18, x2:16,  y2:10.5, z2:0, w:2.6 },
+      { x1:28,  y1:6,    z1:18,  x2:16,  y2:10.5, z2:0, w:2.6 },
+      { x1:16,  y1:10.5, z1:0,   x2:0,   y2:10.5, z2:0, w:3.2 },
+      { x1:0,   y1:10.5, z1:0,   x2:-16, y2:10.5, z2:0, w:3.2 },
+      { x1:-2,  y1:3,    z1:-24, x2:-16, y2:10.5, z2:0, w:2.6 },
+      { x1:-2,  y1:3,    z1:24,  x2:-16, y2:10.5, z2:0, w:2.6 },
+    ],
+    waypoints: {
+      top: [ [-54,0,-2],[-30,0,-18],[-2,3,-24],[28,6,-18],[54,0,-2],[57,0,0] ],
+      bot: [ [-54,0,2],[-30,0,18],[-2,3,24],[28,6,18],[54,0,2],[57,0,0] ],
+    },
+  },
+
+  // —— 5v5 星枢会战：三路 + 中央星涡 + 高空走廊 ——
+  '5v5': {
+    platforms: [
+      { id:'allyBase',  x:-62, y:0, z:0,  r:10 },
+      { id:'enemyBase', x:62,  y:0, z:0,  r:10 },
+      // 上路
+      { id:'T1', x:-34, y:0, z:-34, r:5, node:true, lane:'top' },
+      { id:'T2', x:0,   y:4, z:-40, r:5, node:true, lane:'top' },
+      { id:'T3', x:34,  y:7, z:-34, r:5, node:true, lane:'top' },
+      // 中路
+      { id:'M1', x:-30, y:0, z:0, r:5, node:true, lane:'mid' },
+      { id:'M2', x:30,  y:7, z:0, r:5, node:true, lane:'mid' },
+      // 下路
+      { id:'B1', x:-34, y:0, z:34, r:5, node:true, lane:'bot' },
+      { id:'B2', x:0,   y:4, z:40, r:5, node:true, lane:'bot' },
+      { id:'B3', x:34,  y:7, z:34, r:5, node:true, lane:'bot' },
+      // 中央星涡
+      { id:'vortex', x:0, y:6, z:0, r:7 },
+      // 高空走廊（南北向，跨于星涡之上）
+      { id:'skyN',   x:0, y:10, z:-14, r:4.5, sky:true },
+      { id:'skyMid', x:0, y:10, z:0,   r:6,   sky:true },
+      { id:'skyS',   x:0, y:10, z:14,  r:4.5, sky:true },
+    ],
+    bridges: [
+      // 上路
+      { x1:-57, y1:0, z1:-3,  x2:-36, y2:0, z2:-32, w:3 },
+      { x1:-31, y1:0, z1:-36, x2:-3,  y2:4, z2:-39.5, w:3 },
+      { x1:3,   y1:4, z1:-39.5, x2:31, y2:7, z2:-36, w:3 },
+      { x1:38,  y1:7, z1:-30, x2:57,  y2:0, z2:-3, w:3 },
+      // 中路
+      { x1:-53, y1:0, z1:-1,  x2:-33, y2:0, z2:0, w:3.2 },
+      { x1:-26, y1:0, z1:0,   x2:-6,  y2:6, z2:0, w:3 },
+      { x1:6,   y1:6, z1:0,   x2:26,  y2:7, z2:0, w:3 },
+      { x1:35,  y1:7, z1:0,   x2:53,  y2:0, z2:1, w:3.2 },
+      // 下路
+      { x1:-57, y1:0, z1:3,   x2:-36, y2:0, z2:32, w:3 },
+      { x1:-31, y1:0, z1:36,  x2:-3,  y2:4, z2:39.5, w:3 },
+      { x1:3,   y1:4, z1:39.5, x2:31, y2:7, z2:36, w:3 },
+      { x1:38,  y1:7, z1:30,  x2:57,  y2:0, z2:3, w:3 },
+      // 高空走廊 + 直连高桥
+      { x1:0, y1:10, z1:-14, x2:0, y2:10, z2:0, w:3.2 },
+      { x1:0, y1:10, z1:0,   x2:0, y2:10, z2:14, w:3.2 },
+      { x1:0, y1:4,  z1:-40, x2:0, y2:10, z2:-14, w:2.6 },
+      { x1:0, y1:4,  z1:40,  x2:0, y2:10, z2:14, w:2.6 },
+    ],
+    waypoints: {
+      top: [ [-58,0,-3],[-34,0,-34],[0,4,-40],[34,7,-34],[58,0,-3],[62,0,0] ],
+      mid: [ [-58,0,0],[-30,0,0],[0,6,0],[30,7,0],[58,0,0],[62,0,0] ],
+      bot: [ [-58,0,3],[-34,0,34],[0,4,40],[34,7,34],[58,0,3],[62,0,0] ],
+    },
+  },
 };
+
+const MAP = MAPS[MODE];
+const PLATFORMS = MAP.platforms;
+const BRIDGES = MAP.bridges;
+const WAYPOINTS = MAP.waypoints;
+const LANE_KEYS = Object.keys(WAYPOINTS);
 
 // ==================== 原创英雄名册（模型来自 Blender 批量生成） ====================
 const HERO_ROSTER = [
@@ -324,7 +405,6 @@ const SKIN_VARIANTS = {
   sy_ember: { base: 'sy', name: '碎萤·赤潮', role: '皮肤' },
 };
 
-const _qs = new URLSearchParams(location.search);
 function heroDefByKey(key) {
   if (SKIN_VARIANTS[key]) {
     const b = HERO_ROSTER.find(h => h.key === SKIN_VARIANTS[key].base);
@@ -361,7 +441,7 @@ const game = {
   buff: { ally: { dmg: 1, t: 0 }, enemy: { dmg: 1, t: 0 } },
   energy: 0, playerKills: 0,
   tide: 'calm', tideT: 0,
-  lanes: { top: { balance: 50, surge: 0, surgeCd: 0 }, bot: { balance: 50, surge: 0, surgeCd: 0 } },
+  lanes: LANE_KEYS.reduce((o, k) => (o[k] = { balance: 50, surge: 0, surgeCd: 0 }, o), {}),
   equipped: [],
   runeTab: 'base',
 };
@@ -487,7 +567,7 @@ function buildArenaModel(data) {
   return root;
 }
 
-const arenaModel = buildArenaModel(ARENA_MODEL);
+const arenaModel = buildArenaModel(ARENA_MODELS[MODE] || null);
 if (arenaModel) {
   scene.add(arenaModel);
 } else {
@@ -700,7 +780,8 @@ function buildHeroModel(tag) {
 
 const heroes = [];
 class Hero {
-  constructor(def, team, isAI) {
+  constructor(def, team, isAI, slot) {
+    this.slot = slot || 0;
     this.def = def; this.team = team; this.isAI = isAI;
     this.baseMaxHp = def.hp;
     this.maxHp = def.hp; this.hp = def.hp;
@@ -741,8 +822,13 @@ class Hero {
     scene.add(g);
 
     const spawn = team === 'ally' ? PLATFORMS[0] : PLATFORMS[1];
+    const slotIdx = this.slot || 0;
+    const ang = slotIdx * (Math.PI * 2 / 5) + (team === 'ally' ? 0 : 0.6);
+    const sr = TEAM_SIZE > 1 ? 3.4 : 2;
     this.pos = g.position;
-    this.pos.set(spawn.x, spawn.y, spawn.z + (team === 'ally' ? 2 : -2));
+    this.pos.set(spawn.x + Math.cos(ang) * sr * (team === 'ally' ? 1 : -1) * 0.4,
+                 spawn.y,
+                 spawn.z + Math.sin(ang) * sr);
     this.homePos = new THREE.Vector3(spawn.x, spawn.y, spawn.z);
     heroes.push(this);
   }
@@ -775,9 +861,8 @@ class Hero {
     this.hp -= dmg * this.hurtMult();
     this.lastHurtT = game.time;
     this.harvesting = 0; this.channeling = 0;
-    const mat = this.mesh.children[0].material;
-    mat.emissiveIntensity = 1.6;
-    setTimeout(() => mat.emissiveIntensity = 0.5, 120);
+    // 命中反馈：用轻微放大脉冲，兼容程序化模型与 Blender 组合模型
+    this.flashT = 0.12;
     if (this.hp <= 0) this.die(from);
   }
   die(from) {
@@ -795,6 +880,7 @@ class Hero {
     this.pos.copy(this.homePos);
     this.vel.set(0, 0, 0); this.kb.set(0, 0, 0);
     this.mesh.visible = true;
+    this.mesh.scale.setScalar(1);
   }
   tryCast(i) {
     if (this.dead || this.overload > 0 || this.harvesting > 0 || this.channeling > 0) return false;
@@ -882,6 +968,13 @@ class Hero {
       this.respawnT -= dt;
       if (this.respawnT <= 0) this.respawn();
       return;
+    }
+    // 命中反馈脉冲
+    if (this.flashT > 0) {
+      this.flashT = Math.max(0, this.flashT - dt);
+      this.mesh.scale.setScalar(1 + this.flashT * 0.6);
+    } else if (this.mesh.scale.x !== 1) {
+      this.mesh.scale.setScalar(1);
     }
     // 资源
     this.pulse = Math.min(100, this.pulse + 10 * (1 + (this.fx.pulseRegen || 0)) * dt);
@@ -1223,8 +1316,24 @@ function dealDamage(target, dmg, from) {
 }
 
 // ==================== 玩家 / AI ====================
-const player = new Hero(HERO_PLAYER, 'ally', false);
-const aiHero = new Hero(HERO_AI, 'enemy', true);
+const player = new Hero(HERO_PLAYER, 'ally', false, 0);
+
+// 队伍编成：1v1 -> 1v1；5v5 -> 5v5（玩家 + 4 名 AI 队友 vs 5 名 AI）
+const _pickPool = HERO_ROSTER.filter(h => h.key !== HERO_PLAYER.key);
+let _pickIdx = 0;
+function nextRosterHero() {
+  const d = _pickPool[_pickIdx % _pickPool.length];
+  _pickIdx++;
+  return d;
+}
+const allyAIs = [];
+const enemyAIs = [];
+for (let i = 1; i < TEAM_SIZE; i++) allyAIs.push(new Hero(nextRosterHero(), 'ally', true, i));
+for (let i = 0; i < TEAM_SIZE; i++) {
+  enemyAIs.push(new Hero(MODE === '1v1' ? HERO_AI : nextRosterHero(), 'enemy', true, i));
+}
+const aiHeroes = allyAIs.concat(enemyAIs);
+const aiHero = enemyAIs[0];
 
 for (const p of PLATFORMS) if (p.node) nodes.push(new GameNode(p));
 
@@ -1338,82 +1447,105 @@ function startRecall() {
 }
 
 // ==================== AI ====================
-function aiThink(dt) {
-  const ai = aiHero;
+function nearestEnemyHero(ai, maxD) {
+  let best = null, bd = maxD || 1e9;
+  for (const h of heroes) {
+    if (h === ai || h.dead || h.team === ai.team) continue;
+    const d = ai.pos.distanceTo(h.pos);
+    if (d < bd) { bd = d; best = h; }
+  }
+  return best ? { h: best, d: bd } : null;
+}
+function basePlatOf(team) { return team === 'ally' ? PLATFORMS[0] : PLATFORMS[1]; }
+
+function aiThinkOne(ai, dt) {
   if (ai.dead) return;
+  if (!ai.aiLaneInit) { ai.aiLane = LANE_KEYS[ai.slot % LANE_KEYS.length]; ai.aiLaneInit = true; }
   ai.aiThinkT -= dt;
+  const foe = nearestEnemyHero(ai, 15);
   if (ai.aiThinkT <= 0) {
     ai.aiThinkT = 0.4;
     const hpPct = ai.hp / ai.maxHp;
-    const pd = ai.pos.distanceTo(player.pos);
     if (hpPct < 0.32) ai.aiMode = 'retreat';
-    else if (pd < 11 && !player.dead) ai.aiMode = 'fight';
+    else if (foe && foe.d < 11) ai.aiMode = 'fight';
     else {
       ai.aiMode = 'push';
-      // 选择目标 lane：优先有非敌方节点的 lane
-      const topTarget = nodes.filter(n => n.lane === 'top' && n.owner !== 'enemy').length;
-      const botTarget = nodes.filter(n => n.lane === 'bot' && n.owner !== 'enemy').length;
-      ai.aiLane = topTarget > 0 ? 'top' : botTarget > 0 ? 'bot' : 'top';
-      if (topTarget === 0 && botTarget === 0) ai.aiMode = 'siege';
+      const laneOpen = nodes.some(n => n.lane === ai.aiLane && n.owner !== ai.team);
+      if (!laneOpen) {
+        const alt = LANE_KEYS.find(l => nodes.some(n => n.lane === l && n.owner !== ai.team));
+        if (alt) ai.aiLane = alt; else ai.aiMode = 'siege';
+      }
     }
   }
   let mx = 0, mz = 0;
-  if (ai.aiMode === 'fight') {
-    const pd = ai.pos.distanceTo(player.pos);
-    const d = dirTo(ai, player.pos);
+  if (ai.aiMode === 'fight' && foe) {
+    const tgt = foe.h, pd = foe.d;
+    const d = dirTo(ai, tgt.pos);
     if (pd > 6.5) { mx = d.x; mz = d.z; }
     else if (pd < 4) { mx = -d.x; mz = -d.z; }
     else { mx = -d.z * ai.aiStrafe; mz = d.x * ai.aiStrafe; }
     if (Math.random() < dt * 0.5) ai.aiStrafe *= -1;
     ai.mesh.rotation.y = Math.atan2(d.x, d.z);
-    // 技能
-    if (pd < 3.5) ai.aiCast(0, player);
-    else if (pd < 10) ai.aiCast(1, player);
-    if (pd > 6 && pd < 12) ai.aiCast(2, player);
-    if (ai.hp / ai.maxHp < 0.5) ai.aiCast(3, player);
+    if (pd < 3.5) ai.aiCast(0, tgt);
+    else if (pd < 10) ai.aiCast(1, tgt);
+    if (pd > 6 && pd < 12) ai.aiCast(2, tgt);
+    if (ai.hp / ai.maxHp < 0.5) ai.aiCast(3, tgt);
     if (ai.atkT <= 0 && pd < 12) {
       ai.atkT = ai.def.atkCd;
-      spawnProjectile(ai, dirTo(ai, player.pos), ai.def.atkDmg, { speed: 30, life: 0.6, radius: 0.7 });
+      spawnProjectile(ai, dirTo(ai, tgt.pos), ai.def.atkDmg, { speed: 30, life: 0.6, radius: 0.7 });
     }
+  } else if (ai.aiMode === 'retreat') {
+    const home = basePlatOf(ai.team);
+    const d = dirTo(ai, new THREE.Vector3(home.x, ai.pos.y, home.z));
+    mx = d.x; mz = d.z;
   } else {
+    // push / siege：目标节点或敌方星枢
     let dest;
-    if (ai.aiMode === 'retreat') dest = [ai.homePos.x, ai.homePos.y, ai.homePos.z];
-    else if (ai.aiMode === 'siege') dest = [PLATFORMS[0].x, 0, PLATFORMS[0].z];
-    else {
-      const targets = nodes.filter(n => n.lane === ai.aiLane && n.owner !== 'enemy');
+    if (ai.aiMode === 'siege') {
+      const eb = basePlatOf(ai.team === 'ally' ? 'enemy' : 'ally');
+      dest = [eb.x, 0, eb.z];
+    } else {
+      const targets = nodes.filter(n => n.lane === ai.aiLane && n.owner !== ai.team);
       if (targets.length) {
         targets.sort((a, b) => ai.pos.distanceTo(a.crystal.position) - ai.pos.distanceTo(b.crystal.position));
         dest = [targets[0].plat.x, targets[0].plat.y, targets[0].plat.z];
-      } else dest = [PLATFORMS[0].x, 0, PLATFORMS[0].z];
+      } else {
+        const eb = basePlatOf(ai.team === 'ally' ? 'enemy' : 'ally');
+        dest = [eb.x, 0, eb.z];
+      }
     }
-    // 沿路寻路
-    const wps = WAYPOINTS[ai.aiLane];
-    let ni = 0, nd = Infinity;
+    const wps = WAYPOINTS[ai.aiLane] || WAYPOINTS[LANE_KEYS[0]];
+    // 目标索引：路径上离目标最近的路点
+    let goalIdx = 0, gd = Infinity;
     for (let i = 0; i < wps.length; i++) {
-      const d = Math.hypot(wps[i][0] - ai.pos.x, wps[i][2] - ai.pos.z);
-      if (d < nd) { nd = d; ni = i; }
+      const d = Math.hypot(wps[i][0] - dest[0], wps[i][2] - dest[2]);
+      if (d < gd) { gd = d; goalIdx = i; }
     }
-    // retreat/siege 向 ally 基地方向 = wp 索引减小
-    const goingHome = ai.aiMode === 'retreat' || ai.aiMode === 'siege';
-    let targetWp;
-    if (goingHome) {
-      targetWp = ni > 0 && nd < 2 ? wps[ni - 1] : wps[ni];
-      if (ai.aiMode === 'retreat' && nd < 2 && ni === 0) targetWp = [ai.homePos.x, 0, ai.homePos.z];
-    } else {
-      if (nd < 2 && ni < wps.length - 1) targetWp = wps[ni + 1];
-      else targetWp = wps[ni];
-      // 若目标节点就在附近，直接走向节点
-      const dd = Math.hypot(dest[0] - ai.pos.x, dest[2] - ai.pos.z);
-      if (dd < 8) targetWp = dest;
+    if (ai.aiWpLane !== ai.aiLane) {
+      ai.aiWpLane = ai.aiLane;
+      let ni = 0, nd = Infinity;
+      for (let i = 0; i < wps.length; i++) {
+        const d = Math.hypot(wps[i][0] - ai.pos.x, wps[i][2] - ai.pos.z);
+        if (d < nd) { nd = d; ni = i; }
+      }
+      ai.aiWpIdx = ni;
     }
-    const dx = targetWp[0] - ai.pos.x, dz = targetWp[2] - ai.pos.z;
+    // 单调推进：接近当前路点就切到下一段，不会来回振荡
+    let wp = wps[ai.aiWpIdx];
+    if (Math.hypot(wp[0] - ai.pos.x, wp[2] - ai.pos.z) < 4 && ai.aiWpIdx !== goalIdx) {
+      ai.aiWpIdx += (goalIdx > ai.aiWpIdx) ? 1 : -1;
+      wp = wps[ai.aiWpIdx];
+    }
+    const dd = Math.hypot(dest[0] - ai.pos.x, dest[2] - ai.pos.z);
+    const finalTarget = (ai.aiWpIdx === goalIdx || dd < 10) ? dest : wp;
+    const dx = finalTarget[0] - ai.pos.x, dz = finalTarget[2] - ai.pos.z;
     const dist = Math.hypot(dx, dz);
     if (dist > 0.8) { mx = dx / dist; mz = dz / dist; }
-    // 攻击路过的玩家流荧
+    // 顺手清理敌对流荧
     if (ai.atkT <= 0) {
       let tgt = null, bd = 9;
       for (const f of flows) {
-        if (f.dead || f.team !== 'ally') continue;
+        if (f.dead || f.team === ai.team) continue;
         const d = f.pos.distanceTo(ai.pos);
         if (d < bd) { bd = d; tgt = f; }
       }
@@ -1421,6 +1553,10 @@ function aiThink(dt) {
     }
   }
   ai.applyPhysics(dt, mx, mz);
+}
+
+function aiThink(dt) {
+  for (const ai of aiHeroes) aiThinkOne(ai, dt);
 }
 
 // ==================== 星纹 ====================
@@ -1524,7 +1660,20 @@ function updateHUD() {
   setT('posInfo', player.dead ? `星魂归序 ${player.respawnT.toFixed(1)}s` : `星能: ${game.energy}`);
   setT('bal1', Math.round(game.lanes.top.balance));
   setT('bal2', Math.round(game.lanes.bot.balance));
-  setT('nodeCount', nodes.filter(n => n.owner === 'ally').length + '/6');
+  const midRow = document.getElementById('midRow');
+  if (midRow) {
+    midRow.style.display = MODE === '5v5' ? 'flex' : 'none';
+    if (MODE === '5v5' && game.lanes.mid) setT('bal3', Math.round(game.lanes.mid.balance));
+  }
+  if (TEAM_SIZE > 1) {
+    setT('aliveAlly', heroes.filter(h => h.team === 'ally' && !h.dead).length + '/' + TEAM_SIZE);
+    setT('aliveEnemy', heroes.filter(h => h.team === 'enemy' && !h.dead).length + '/' + TEAM_SIZE);
+    for (const id of ['aliveRow', 'aliveRow2']) {
+      const r = document.getElementById(id);
+      if (r) r.style.display = 'flex';
+    }
+  }
+  setT('nodeCount', nodes.filter(n => n.owner === 'ally').length + '/' + nodes.length);
   setT('killsVal', game.playerKills);
   setT('energyVal', game.energy);
   for (let i = 0; i < 4; i++) {
@@ -1617,10 +1766,16 @@ function renderHeroPick() {
        <b>${h.name}</b><span>${h.role || ''}</span>
      </div>`).join('');
   wrap.querySelectorAll('.hp-card').forEach(c => {
-    c.onclick = () => { location.search = '?hero=' + c.dataset.key; };
+    c.onclick = () => { location.search = '?mode=' + MODE + '&hero=' + c.dataset.key; };
   });
 }
 renderHeroPick();
+
+// 模式切换
+document.querySelectorAll('.mode-btn').forEach(b => {
+  if (b.dataset.mode === MODE) b.classList.add('active');
+  b.onclick = () => { location.search = '?mode=' + b.dataset.mode + '&hero=' + HERO_PLAYER.key; };
+});
 
 // 演示模式：URL 带 ?demo=1 时自动开始并由 AI 操控玩家英雄
 let demoMode = false;
@@ -1683,12 +1838,12 @@ function update(dt) {
   baseSpawnT -= dt;
   if (baseSpawnT <= 0) {
     baseSpawnT = 15;
-    for (const lane of ['top', 'bot']) {
+    for (const lane of LANE_KEYS) {
       for (let i = 0; i < 2; i++) { spawnFlow('ally', lane, 0); spawnFlow('enemy', lane, 0); }
     }
   }
   // 衡值
-  for (const lane of ['top', 'bot']) {
+  for (const lane of LANE_KEYS) {
     const st = game.lanes[lane];
     st.surge = Math.max(0, st.surge - dt);
     st.surgeCd = Math.max(0, st.surgeCd - dt);
@@ -1722,7 +1877,7 @@ function update(dt) {
   }
   player.update(dt);
   player.applyPhysics(dt, mx, mz);
-  aiHero.update(dt);
+  for (const ai of aiHeroes) ai.update(dt);
   aiThink(dt);
   for (const n of nodes) n.update(dt);
   for (const m of mobs) m.update(dt);
@@ -1781,3 +1936,4 @@ if (location.search.includes('demo=1')) {
 </script>
 </body>
 </html>
+
