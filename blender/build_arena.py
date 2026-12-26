@@ -19,6 +19,9 @@ PLATFORMS = [
     dict(id='B3', x=28, y=6, z=18, r=5, node=True),
     dict(id='vortex', x=0, y=8, z=0, r=7),
     dict(id='corner', x=-30, y=0, z=30, r=3.5),
+    dict(id='skyW', x=-16, y=10.5, z=0, r=4.5, sky=True),
+    dict(id='skyMid', x=0, y=10.5, z=0, r=6, sky=True),
+    dict(id='skyE', x=16, y=10.5, z=0, r=4.5, sky=True),
 ]
 
 BRIDGES = [
@@ -33,6 +36,12 @@ BRIDGES = [
     dict(x1=-1.5, y1=3, z1=-19.5, x2=-0.5, y2=8, z2=-6.5, w=2.6),
     dict(x1=-1.5, y1=3, z1=19.5, x2=-0.5, y2=8, z2=6.5, w=2.6),
     dict(x1=-30, y1=0, z1=21, x2=-30, y2=0, z2=27, w=2.4),
+    dict(x1=28, y1=6, z1=-18, x2=16, y2=10.5, z2=0, w=2.6),
+    dict(x1=28, y1=6, z1=18, x2=16, y2=10.5, z2=0, w=2.6),
+    dict(x1=16, y1=10.5, z1=0, x2=0, y2=10.5, z2=0, w=3.2),
+    dict(x1=0, y1=10.5, z1=0, x2=-16, y2=10.5, z2=0, w=3.2),
+    dict(x1=-2, y1=3, z1=-24, x2=-16, y2=10.5, z2=0, w=2.6),
+    dict(x1=-2, y1=3, z1=24, x2=-16, y2=10.5, z2=0, w=2.6),
 ]
 
 DECOR = [(-90, -14, -60, 7), (95, -20, 45, 9), (10, -30, -80, 6), (-40, 22, 70, 5), (60, -34, -50, 8)]
@@ -81,6 +90,8 @@ RIM = mat("A_Rim", (0.30, 0.62, 1.00), 0.40, emit=1.35)
 RUNE = mat("A_Rune", (0.55, 0.88, 1.00), 0.20, emit=0.9)
 RAIL = mat("A_Rail", (0.13, 0.21, 0.36), 0.50, 0.0, 0.45)
 WARM = mat("A_Warm", (1.00, 0.72, 0.35), 0.30, emit=1.9)
+FAINT = mat("A_Faint", (0.20, 0.38, 0.70), 0.30, emit=0.5)
+HALO = mat("A_Halo", (0.42, 0.72, 1.00), 0.20, emit=0.95)
 
 
 def slab(name, gx, gy, gz, r, thick=0.9, sides=6, m=STONE):
@@ -113,13 +124,20 @@ def rbox(name, gx, gy, gz, sx, sy, sz, m, yaw=0.0):
 # ---------- 星台 ----------
 for p in PLATFORMS:
     r = p['r']
+    is_sky = p.get('sky', False)
     slab("PL_%s_slab" % p['id'], p['x'], p['y'], p['z'], r)
     slab("PL_%s_top" % p['id'], p['x'], p['y'] + 0.02, p['z'], r * 0.94, thick=0.06, m=RAIL)
-    ring("PL_%s_rim" % p['id'], p['x'], p['y'] + 0.03, p['z'], r * 0.96, max(0.045, r * 0.012))
+    ring("PL_%s_rim" % p['id'], p['x'], p['y'] + 0.03, p['z'], r * 0.96, max(0.045, r * 0.012),
+         RUNE if is_sky else RIM)
     ring("PL_%s_inner" % p['id'], p['x'], p['y'] + 0.05, p['z'], r * (0.52 if p.get('node') else 0.66), 0.035, RUNE)
-    cone_under("PL_%s_under" % p['id'], p['x'], p['y'] - 0.9, p['z'], r * 0.72, r * 1.25)
-    # 底部第二层岩台，增加厚重感
-    cone_under("PL_%s_under2" % p['id'], p['x'], p['y'] - 0.9 - r * 0.55, p['z'], r * 0.44, r * 0.85, STONE)
+    if is_sky:
+        # 空中回廊：不做下坠倒锥，改为悬浮托座 + 托座光环
+        slab("PL_%s_keel" % p['id'], p['x'], p['y'] - 0.55, p['z'], r * 0.55, thick=0.35, m=DEEP)
+        ring("PL_%s_keelring" % p['id'], p['x'], p['y'] - 0.75, p['z'], r * 0.60, 0.05, HALO)
+    else:
+        cone_under("PL_%s_under" % p['id'], p['x'], p['y'] - 0.9, p['z'], r * 0.72, r * 1.25)
+        # 底部第二层岩台，增加厚重感
+        cone_under("PL_%s_under2" % p['id'], p['x'], p['y'] - 0.9 - r * 0.55, p['z'], r * 0.44, r * 0.85, STONE)
     # 台面符文刻线（三道放射）
     for k in range(3):
         a = math.radians(30 + k * 120)
@@ -127,7 +145,7 @@ for p in PLATFORMS:
         rbox("PL_%s_rune%d" % (p['id'], k), p['x'] + math.sin(a) * mid, p['y'] + 0.07,
              p["z"] + math.cos(a) * mid, 0.065, r * 0.42, 0.03, RUNE, yaw=a)
     # 星枢底座 / 星涡高台加装饰立柱
-    if r >= 7:
+    if r >= 7 and not is_sky:
         for k in range(6):
             a = math.radians(k * 60)
             bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.24, radius2=0.05, depth=1.1,
@@ -181,8 +199,6 @@ for i, d in enumerate(DECOR):
     ring("DC_%d_rim" % i, gx, gy + 0.04, gz, r * 0.9, 0.05, RIM)
 
 # ---------- 多层悬浮结构（纯视觉，不参与碰撞） ----------
-FAINT = mat("A_Faint", (0.20, 0.38, 0.70), 0.30, emit=0.5)
-HALO = mat("A_Halo", (0.42, 0.72, 1.00), 0.20, emit=0.95)
 
 
 def shard(name, gx, gy, gz, size, m=STONE, squash=1.0):
@@ -210,19 +226,18 @@ for p in PLATFORMS:
         shard("ML_%s_shard%d" % (p['id'], k),
               p['x'] + math.sin(a) * r * 0.86, p['y'] + r * 0.18 + (0.5 if k % 2 else 0.0),
               p['z'] + math.cos(a) * r * 0.86, 0.30, STONE, squash=1.35)
-    # 下方层级：表现悬空厚度
-    ring("ML_%s_dn1" % p['id'], p['x'], p['y'] - r * 0.62, p['z'], r * 0.50, 0.030, FAINT)
-    ring("ML_%s_dn2" % p['id'], p['x'], p['y'] - r * 0.98, p['z'], r * 0.28, 0.024, FAINT)
+    # 下方层级：表现悬空厚度（空中回廊已有托座，不再叠加）
+    if not p.get('sky'):
+        ring("ML_%s_dn1" % p['id'], p['x'], p['y'] - r * 0.62, p['z'], r * 0.50, 0.030, FAINT)
+        ring("ML_%s_dn2" % p['id'], p['x'], p['y'] - r * 0.98, p['z'], r * 0.28, 0.024, FAINT)
 
-# 星涡：多层悬浮冠冕
-for k, (dy, rr, minor, mt) in enumerate([(2.4, 5.6, 0.07, RUNE), (4.6, 4.3, 0.055, FAINT),
-                                         (6.6, 3.1, 0.045, HALO), (8.2, 2.0, 0.038, RUNE)]):
+# 星涡：低位光环（上方冠冕让位给空中回廊，避免与第三层穿插）
+for k, (dy, rr, minor, mt) in enumerate([(0.35, 5.6, 0.06, RUNE), (0.9, 4.3, 0.045, FAINT)]):
     ring("VX_tier%d" % k, 0, 8 + dy, 0, rr, minor, mt)
 for k in range(6):
     a = math.radians(k * 60)
-    pillar("VX_pillar%d" % k, math.sin(a) * 4.9, 8 + 3.4, math.cos(a) * 4.9, 6.6, RIM, 0.05)
-    shard("VX_shard%d" % k, math.sin(a + 0.5) * 6.4, 8 + 2.0 + (k % 3) * 1.1,
-          math.cos(a + 0.5) * 6.4, 0.34, STONE, squash=1.4)
+    shard("VX_shard%d" % k, math.sin(a + 0.5) * 8.6, 8 + 0.6 + (k % 3) * 0.5,
+          math.cos(a + 0.5) * 8.6, 0.30, STONE, squash=1.4)
 
 # 虚空中的悬浮岩块（强化纵深层次）
 VOID = [

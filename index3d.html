@@ -228,6 +228,10 @@ const PLATFORMS = [
   { id:'B3', x:28,  y:6, z:18,  r:5, node:true, lane:'bot' },
   { id:'vortex', x:0, y:8, z:0, r:7 },
   { id:'corner', x:-30, y:0, z:30, r:3.5 },
+  // —— 第三层：空中回廊（y=10.5，只有高桥可上） ——
+  { id:'skyW',   x:-16, y:10.5, z:0, r:4.5, sky:true },
+  { id:'skyMid', x:0,   y:10.5, z:0, r:6,   sky:true },
+  { id:'skyE',   x:16,  y:10.5, z:0, r:4.5, sky:true },
 ];
 const BRIDGES = [
   { x1:-53, y1:0, z1:-2,  x2:-33, y2:0, z2:-15, w:3 },
@@ -241,6 +245,13 @@ const BRIDGES = [
   { x1:-1.5,y1:3, z1:-19.5, x2:-0.5, y2:8, z2:-6.5, w:2.6 },
   { x1:-1.5,y1:3, z1:19.5,  x2:-0.5, y2:8, z2:6.5,  w:2.6 },
   { x1:-30, y1:0, z1:21,  x2:-30, y2:0, z2:27, w:2.4 },
+  // —— 第三层高桥：内环节点直上空中回廊 ——
+  { x1:28,  y1:6,    z1:-18, x2:16,  y2:10.5, z2:0, w:2.6 },
+  { x1:28,  y1:6,    z1:18,  x2:16,  y2:10.5, z2:0, w:2.6 },
+  { x1:16,  y1:10.5, z1:0,   x2:0,   y2:10.5, z2:0, w:3.2 },
+  { x1:0,   y1:10.5, z1:0,   x2:-16, y2:10.5, z2:0, w:3.2 },
+  { x1:-2,  y1:3,    z1:-24, x2:-16, y2:10.5, z2:0, w:2.6 },
+  { x1:-2,  y1:3,    z1:24,  x2:-16, y2:10.5, z2:0, w:2.6 },
 ];
 const WAYPOINTS = {
   top: [ [-54,0,-2],[-30,0,-18],[-2,3,-24],[28,6,-18],[54,0,-2],[57,0,0] ],
@@ -1721,6 +1732,11 @@ function update(dt) {
   updateProjectiles(dt);
   updateLinks(dt);
   updateFx(dt);
+  // 空中回廊提示
+  if (!game.skyTip && !player.dead && player.pos.y > 9.6) {
+    game.skyTip = true;
+    toast('踏足空中回廊：可横穿两条路，坠落代价很高');
+  }
   // 核心旋转
   for (const t of ['ally', 'enemy']) { cores[t].mesh.rotation.y += dt * 0.5; cores[t].halo.rotation.z += dt * 0.3; }
   // 相机（平滑跟随，消除抖动）
