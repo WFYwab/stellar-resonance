@@ -1,0 +1,218 @@
+﻿# -*- coding: utf-8 -*-
+"""星枢共振 星台战场场景资产
+按游戏内 PLATFORMS / BRIDGES 数据在 Blender 中重建星台、桥体、符文与远景浮岛。
+"""
+import bpy, math, json, os
+from mathutils import Vector
+
+OUT = r"d:\AI编程\开发游戏软件\game\models"
+os.makedirs(OUT, exist_ok=True)
+
+PLATFORMS = [
+    dict(id='allyBase', x=-58, y=0, z=0, r=9),
+    dict(id='enemyBase', x=58, y=0, z=0, r=9),
+    dict(id='T1', x=-30, y=0, z=-18, r=5, node=True),
+    dict(id='T2', x=-2, y=3, z=-24, r=5, node=True),
+    dict(id='T3', x=28, y=6, z=-18, r=5, node=True),
+    dict(id='B1', x=-30, y=0, z=18, r=5, node=True),
+    dict(id='B2', x=-2, y=3, z=24, r=5, node=True),
+    dict(id='B3', x=28, y=6, z=18, r=5, node=True),
+    dict(id='vortex', x=0, y=8, z=0, r=7),
+    dict(id='corner', x=-30, y=0, z=30, r=3.5),
+]
+
+BRIDGES = [
+    dict(x1=-53, y1=0, z1=-2, x2=-33, y2=0, z2=-15, w=3),
+    dict(x1=-27, y1=0, z1=-20, x2=-5, y2=3, z2=-22.5, w=3),
+    dict(x1=1, y1=3, z1=-22.5, x2=25, y2=6, z2=-19.5, w=3),
+    dict(x1=31, y1=6, z1=-16, x2=53, y2=0, z2=-2, w=3),
+    dict(x1=-53, y1=0, z1=2, x2=-33, y2=0, z2=15, w=3),
+    dict(x1=-27, y1=0, z1=20, x2=-5, y2=3, z2=22.5, w=3),
+    dict(x1=1, y1=3, z1=22.5, x2=25, y2=6, z2=19.5, w=3),
+    dict(x1=31, y1=6, z1=16, x2=53, y2=0, z2=2, w=3),
+    dict(x1=-1.5, y1=3, z1=-19.5, x2=-0.5, y2=8, z2=-6.5, w=2.6),
+    dict(x1=-1.5, y1=3, z1=19.5, x2=-0.5, y2=8, z2=6.5, w=2.6),
+    dict(x1=-30, y1=0, z1=21, x2=-30, y2=0, z2=27, w=2.4),
+]
+
+DECOR = [(-90, -14, -60, 7), (95, -20, 45, 9), (10, -30, -80, 6), (-40, 22, 70, 5), (60, -34, -50, 8)]
+
+
+def clear_scene():
+    for o in list(bpy.context.scene.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for blk in (bpy.data.meshes, bpy.data.materials):
+        for b in list(blk):
+            if b.users == 0:
+                blk.remove(b)
+
+
+def mat(name, rgb, metal=0.3, emit=0.0, rough=0.5):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes.get("Principled BSDF")
+    b.inputs["Base Color"].default_value = (*rgb, 1)
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Roughness"].default_value = rough
+    if emit > 0:
+        b.inputs["Emission Color"].default_value = (*rgb, 1)
+        b.inputs["Emission Strength"].default_value = emit
+    return m
+
+
+def finish(o, name, m, smooth=True):
+    o.name = name
+    o.data.materials.clear()
+    o.data.materials.append(m)
+    if smooth:
+        for p in o.data.polygons:
+            p.use_smooth = True
+    return o
+
+
+def gp(gx, gy, gz):
+    """游戏坐标(右手Y向上) -> Blender坐标(Z向上)"""
+    return (gx, -gz, gy)
+
+
+STONE = mat("A_Stone", (0.115, 0.175, 0.305), 0.55, 0.0, 0.5)
+DEEP = mat("A_Deep", (0.045, 0.075, 0.145), 0.35, 0.0, 0.7)
+RIM = mat("A_Rim", (0.30, 0.62, 1.00), 0.40, emit=1.35)
+RUNE = mat("A_Rune", (0.55, 0.88, 1.00), 0.20, emit=1.25)
+RAIL = mat("A_Rail", (0.13, 0.21, 0.36), 0.50, 0.0, 0.45)
+WARM = mat("A_Warm", (1.00, 0.72, 0.35), 0.30, emit=1.9)
+
+
+def slab(name, gx, gy, gz, r, thick=0.9, sides=6, m=STONE):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=r, depth=thick,
+                                        location=gp(gx, gy - thick / 2, gz))
+    return finish(bpy.context.active_object, name, m, False)
+
+
+def ring(name, gx, gy, gz, R, minor, m=RIM):
+    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=minor, major_segments=24,
+                                     minor_segments=6, location=gp(gx, gy, gz))
+    return finish(bpy.context.active_object, name, m)
+
+
+def cone_under(name, gx, gy, gz, r, depth, m=DEEP):
+    bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=r, radius2=0.02, depth=depth,
+                                    location=gp(gx, gy - depth / 2, gz),
+                                    rotation=(math.pi, 0, 0))
+    return finish(bpy.context.active_object, name, m, False)
+
+
+def rbox(name, gx, gy, gz, sx, sy, sz, m, yaw=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=gp(gx, gy, gz))
+    o = bpy.context.active_object
+    o.scale = (sx, sy, sz)
+    o.rotation_euler = (0, 0, yaw)
+    return finish(o, name, m, False)
+
+
+# ---------- 星台 ----------
+for p in PLATFORMS:
+    r = p['r']
+    slab("PL_%s_slab" % p['id'], p['x'], p['y'], p['z'], r)
+    slab("PL_%s_top" % p['id'], p['x'], p['y'] + 0.02, p['z'], r * 0.94, thick=0.06, m=RAIL)
+    ring("PL_%s_rim" % p['id'], p['x'], p['y'] + 0.03, p['z'], r * 0.96, max(0.045, r * 0.012))
+    ring("PL_%s_inner" % p['id'], p['x'], p['y'] + 0.05, p['z'], r * (0.52 if p.get('node') else 0.66), 0.035, RUNE)
+    cone_under("PL_%s_under" % p['id'], p['x'], p['y'] - 0.9, p['z'], r * 0.72, r * 1.25)
+    # 底部第二层岩台，增加厚重感
+    cone_under("PL_%s_under2" % p['id'], p['x'], p['y'] - 0.9 - r * 0.55, p['z'], r * 0.44, r * 0.85, STONE)
+    # 台面符文刻线（三道放射）
+    for k in range(3):
+        a = math.radians(30 + k * 120)
+        mid = r * 0.72
+        rbox("PL_%s_rune%d" % (p['id'], k), p['x'] + math.sin(a) * mid, p['y'] + 0.07,
+             p['z'] + math.cos(a) * mid, 0.10, r * 0.42, 0.035, RUNE, yaw=a)
+    # 星枢底座 / 星涡高台加装饰立柱
+    if r >= 7:
+        for k in range(6):
+            a = math.radians(k * 60)
+            bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.24, radius2=0.05, depth=1.1,
+                                            location=gp(p['x'] + math.sin(a) * r * 0.80,
+                                                        p['y'] + 0.5,
+                                                        p['z'] + math.cos(a) * r * 0.80),
+                                            rotation=(0, 0, a))
+            finish(bpy.context.active_object, "PL_%s_spire%d" % (p['id'], k), RIM, False)
+    if p['id'] == 'vortex':
+        ring("PL_vortex_bigring", p['x'], p['y'] + 0.10, p['z'], r * 0.80, 0.10, RUNE)
+        for k in range(8):
+            a = math.radians(k * 45)
+            rbox("PL_vortex_blade%d" % k, p['x'] + math.sin(a) * r * 0.55, p['y'] + 0.14,
+                 p['z'] + math.cos(a) * r * 0.55, 0.16, r * 0.30, 0.04, RIM, yaw=a)
+
+# ---------- 桥体 ----------
+for i, b in enumerate(BRIDGES):
+    dx, dy, dz = b['x2'] - b['x1'], b['y2'] - b['y1'], b['z2'] - b['z1']
+    length = math.sqrt(dx * dx + dy * dy + dz * dz)
+    mid_g = ((b['x1'] + b['x2']) / 2, (b['y1'] + b['y2']) / 2 - 0.18, (b['z1'] + b['z2']) / 2)
+    dir_b = Vector((dx, -dz, dy)).normalized()
+    quat = Vector((0, 1, 0)).rotation_difference(dir_b)
+
+    def placed(name, local_off, size, m):
+        off = Vector(local_off)
+        world = Vector(gp(*mid_g)) + quat @ off
+        bpy.ops.mesh.primitive_cube_add(size=1, location=world)
+        o = bpy.context.active_object
+        o.scale = size
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = quat
+        return finish(o, name, m, False)
+
+    w = b['w']
+    placed("BR_%d_slab" % i, (0, 0, 0), (w, length, 0.34), STONE)
+    placed("BR_%d_glow" % i, (0, 0, -0.19), (w * 0.55, length * 0.98, 0.03), RIM)
+    placed("BR_%d_railL" % i, (-w / 2 + 0.09, 0, 0.30), (0.10, length, 0.30), RAIL)
+    placed("BR_%d_railR" % i, (w / 2 - 0.09, 0, 0.30), (0.10, length, 0.30), RAIL)
+    # 桥面灯柱
+    n = max(2, int(length / 6))
+    for k in range(n):
+        t = (k + 1) / (n + 1)
+        placed("BR_%d_lamp%d" % (i, k), (0, (t - 0.5) * length, 0.55), (0.09, 0.09, 0.55), RAIL)
+        placed("BR_%d_lampglow%d" % (i, k), (0, (t - 0.5) * length, 0.86), (0.14, 0.14, 0.12), WARM)
+
+# ---------- 远景浮岛 ----------
+for i, d in enumerate(DECOR):
+    gx, gy, gz, r = d
+    slab("DC_%d_top" % i, gx, gy, gz, r, thick=1.4, m=STONE)
+    cone_under("DC_%d_under" % i, gx, gy - 1.4, gz, r * 0.8, r * 1.8)
+    ring("DC_%d_rim" % i, gx, gy + 0.04, gz, r * 0.9, 0.05, RIM)
+
+# ---------- 导出 ----------
+parts = []
+for ob in bpy.context.scene.objects:
+    if ob.type != 'MESH':
+        continue
+    me = ob.data
+    me.calc_loop_triangles()
+    mw = ob.matrix_world
+    v, idx = [], []
+    for vert in me.vertices:
+        co = mw @ vert.co
+        v.extend([round(co.x, 3), round(co.y, 3), round(co.z, 3)])
+    for lt in me.loop_triangles:
+        idx.extend([lt.vertices[0], lt.vertices[1], lt.vertices[2]])
+    color, emissive = [0.5, 0.5, 0.5], [0, 0, 0]
+    m0 = me.materials[0] if me.materials else None
+    if m0 and m0.use_nodes:
+        b2 = m0.node_tree.nodes.get("Principled BSDF")
+        if b2:
+            cc = b2.inputs["Base Color"].default_value
+            color = [round(cc[0], 3), round(cc[1], 3), round(cc[2], 3)]
+            es = b2.inputs["Emission Strength"].default_value
+            if es > 0:
+                ec = b2.inputs["Emission Color"].default_value
+                emissive = [round(ec[0], 3), round(ec[1], 3), round(ec[2], 3), round(min(es, 3), 2)]
+    parts.append({"n": ob.name, "v": v, "i": idx, "c": color, "e": emissive})
+
+path = os.path.join(OUT, "arena.json")
+with open(path, "w", encoding="utf-8") as f:
+    json.dump({"tag": "arena", "parts": parts}, f, separators=(",", ":"))
+print("ARENA_JSON_OK parts=", len(parts), "tris=", sum(len(p["i"]) // 3 for p in parts))
+
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "arena.glb"), export_format='GLB', use_selection=False)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "arena.blend"))
+print("ARENA_ASSETS_OK")
+

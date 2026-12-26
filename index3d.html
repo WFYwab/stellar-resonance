@@ -214,6 +214,8 @@ const TEAM_COLOR = { ally: 0x4db8ff, enemy: 0xff6655, neutral: 0x9988cc };
 
 // 原创英雄模型数据（由 blender/build_heroes.py 导出，构建时注入）
 const HERO_MODELS = {};
+// 星台战场场景资产（由 blender/build_arena.py 导出，构建时注入）
+const ARENA_MODEL = null;
 
 const PLATFORMS = [
   { id:'allyBase', x:-58, y:0, z:0, r:9 },
@@ -444,37 +446,72 @@ function groundAt(x, z, maxY = 100) {
 const platMat = new THREE.MeshStandardMaterial({ color: 0x1c2a4a, roughness: 0.65, metalness: 0.45, emissive: 0x0a1430, emissiveIntensity: 0.7 });
 const underMat = new THREE.MeshStandardMaterial({ color: 0x101a30, roughness: 0.9, transparent: true, opacity: 0.85 });
 
-for (const p of PLATFORMS) {
-  const geo = new THREE.CylinderGeometry(p.r, p.r * 0.9, 0.9, 6);
-  const m = new THREE.Mesh(geo, platMat);
-  m.position.set(p.x, p.y - 0.45, p.z);
-  scene.add(m);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x4a8aff, transparent: true, opacity: 0.9 }));
-  edges.position.copy(m.position);
-  scene.add(edges);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.72, p.r * 1.3, 6), underMat);
-  cone.rotation.x = Math.PI;
-  cone.position.set(p.x, p.y - 0.9 - p.r * 0.65, p.z);
-  scene.add(cone);
+// 由 Blender 资产数据构建场景网格（Z 轴向上 -> Y 轴向上）
+function buildArenaModel(data) {
+  if (!data || !data.parts) return null;
+  const root = new THREE.Group();
+  const zUp = new THREE.Group();
+  zUp.rotation.x = -Math.PI / 2;
+  const matCache = new Map();
+  for (const p of data.parts) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p.v, 3));
+    geo.setIndex(p.i);
+    geo.computeVertexNormals();
+    const glow = p.e && p.e.length === 4 && p.e[3] > 0;
+    const key = (glow ? 'e' : 'n') + ':' + p.c.join(',') + (glow ? ':' + p.e[3] : '');
+    let m = matCache.get(key);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(p.c[0], p.c[1], p.c[2]),
+        roughness: 0.55, metalness: 0.45,
+        emissive: glow ? new THREE.Color(p.e[0], p.e[1], p.e[2]) : 0x000000,
+        emissiveIntensity: glow ? Math.min(p.e[3], 1.8) : 0
+      });
+      matCache.set(key, m);
+    }
+    zUp.add(new THREE.Mesh(geo, m));
+  }
+  root.add(zUp);
+  return root;
 }
-for (const b of BRIDGES) {
-  const dx = b.x2 - b.x1, dy = b.y2 - b.y1, dz = b.z2 - b.z1;
-  const len = Math.hypot(dx, dy, dz);
-  const geo = new THREE.BoxGeometry(b.w, 0.35, len);
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x22355e, roughness: 0.6, metalness: 0.4, transparent: true, opacity: 0.92, emissive: 0x0c1836, emissiveIntensity: 0.8 }));
-  m.position.set((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 - 0.18, (b.z1 + b.z2) / 2);
-  m.lookAt(b.x2, b.y2 - 0.18, b.z2);
-  scene.add(m);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3a6acc, transparent: true, opacity: 0.55 }));
-  edges.position.copy(m.position); edges.quaternion.copy(m.quaternion);
-  scene.add(edges);
-}
-// 远景装饰浮岛
-for (const d of [[-90, -14, -60, 7], [95, -20, 45, 9], [10, -30, -80, 6], [-40, 22, 70, 5]]) {
-  const geo = new THREE.CylinderGeometry(d[3], d[3] * 0.85, 1.4, 6);
-  const m = new THREE.Mesh(geo, underMat.clone());
-  m.position.set(d[0], d[1], d[2]);
-  scene.add(m);
+
+const arenaModel = buildArenaModel(ARENA_MODEL);
+if (arenaModel) {
+  scene.add(arenaModel);
+} else {
+  // 兜底：程序化星台（无资产时仍可运行）
+  for (const p of PLATFORMS) {
+    const geo = new THREE.CylinderGeometry(p.r, p.r * 0.9, 0.9, 6);
+    const m = new THREE.Mesh(geo, platMat);
+    m.position.set(p.x, p.y - 0.45, p.z);
+    scene.add(m);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x4a8aff, transparent: true, opacity: 0.9 }));
+    edges.position.copy(m.position);
+    scene.add(edges);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.72, p.r * 1.3, 6), underMat);
+    cone.rotation.x = Math.PI;
+    cone.position.set(p.x, p.y - 0.9 - p.r * 0.65, p.z);
+    scene.add(cone);
+  }
+  for (const b of BRIDGES) {
+    const dx = b.x2 - b.x1, dy = b.y2 - b.y1, dz = b.z2 - b.z1;
+    const len = Math.hypot(dx, dy, dz);
+    const geo = new THREE.BoxGeometry(b.w, 0.35, len);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x22355e, roughness: 0.6, metalness: 0.4, transparent: true, opacity: 0.92, emissive: 0x0c1836, emissiveIntensity: 0.8 }));
+    m.position.set((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 - 0.18, (b.z1 + b.z2) / 2);
+    m.lookAt(b.x2, b.y2 - 0.18, b.z2);
+    scene.add(m);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3a6acc, transparent: true, opacity: 0.55 }));
+    edges.position.copy(m.position); edges.quaternion.copy(m.quaternion);
+    scene.add(edges);
+  }
+  for (const d of [[-90, -14, -60, 7], [95, -20, 45, 9], [10, -30, -80, 6], [-40, 22, 70, 5]]) {
+    const geo = new THREE.CylinderGeometry(d[3], d[3] * 0.85, 1.4, 6);
+    const m = new THREE.Mesh(geo, underMat.clone());
+    m.position.set(d[0], d[1], d[2]);
+    scene.add(m);
+  }
 }
 
 // ==================== 节点 ====================

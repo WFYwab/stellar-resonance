@@ -38,6 +38,15 @@ if "const HERO_MODELS = {};" not in html:
     raise SystemExit("ERROR: HERO_MODELS placeholder not found")
 html = html.replace("const HERO_MODELS = {};", models_js, 1)
 
+# 2.5) 注入星台战场场景资产
+arena_path = os.path.join(MODELS, "arena.json")
+if os.path.exists(arena_path):
+    arena_js = "const ARENA_MODEL = %s;" % open(arena_path, encoding="utf-8").read()
+    if "const ARENA_MODEL = null;" not in html:
+        raise SystemExit("ERROR: ARENA_MODEL placeholder not found")
+    html = html.replace("const ARENA_MODEL = null;", arena_js, 1)
+    print("ARENA_INJECTED")
+
 # 3) 输出
 for name in ("star3d.html", "星枢共振3D.html"):
     out = os.path.join(ROOT, name)
