@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>星枢共振 3D - 孤枢竞锋 1v1</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05070f; font-family: "Microsoft YaHei", sans-serif; color: #e0e8ff; user-select: none; }
+  canvas { display: block; }
+  #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .panel { position: absolute; pointer-events: auto; }
+
+  #topbar { top: 0; left: 0; width: 100%; height: 54px; display: flex; justify-content: center; align-items: center; background: linear-gradient(180deg, rgba(10,14,26,0.92), rgba(10,14,26,0)); pointer-events: none; }
+  .resonance-wrap { display: flex; align-items: center; gap: 14px; }
+  .res-bar { width: 340px; height: 22px; border: 1px solid #3a4a7a; border-radius: 12px; overflow: hidden; position: relative; background: #0a0f1e; }
+  .res-fill { height: 100%; transition: width 0.2s; }
+  .res-fill.ally { background: linear-gradient(90deg, #2a7dff, #5fb0ff); }
+  .res-fill.enemy { background: linear-gradient(90deg, #ff5577, #ff8844); }
+  .res-label { font-size: 13px; font-weight: bold; min-width: 60px; text-align: center; }
+  .res-label.ally { color: #5fb0ff; }
+  .res-label.enemy { color: #ff7788; }
+  .vs { font-size: 18px; color: #888; letter-spacing: 2px; }
+
+  #clock { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #aac; pointer-events: none; }
+  #tide { position: absolute; top: 32px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #88aacc; pointer-events: none; }
+
+  #heroPanel { bottom: 10px; left: 10px; width: 280px; background: rgba(10,16,30,0.85); border: 1px solid #2a3a5a; border-radius: 8px; padding: 10px; }
+  .hero-name { font-size: 15px; font-weight: bold; color: #7ec8ff; margin-bottom: 6px; }
+  .stat-bar { height: 14px; border-radius: 7px; margin-bottom: 4px; position: relative; overflow: hidden; background: #151c2e; }
+  .stat-fill { height: 100%; transition: width 0.15s; }
+  .hp-fill { background: linear-gradient(90deg, #3aaf5a, #6fdd8a); }
+  .pulse-fill { background: linear-gradient(90deg, #3a7dff, #7ab0ff); }
+  .load-fill { background: linear-gradient(90deg, #ffaa33, #ffdd66); }
+  .stat-text { position: absolute; top: 0; left: 0; width: 100%; text-align: center; font-size: 11px; line-height: 14px; color: #fff; text-shadow: 0 0 3px #000; }
+
+  #skillBar { bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
+  .skill-btn { width: 62px; height: 62px; border-radius: 8px; border: 2px solid #3a4a7a; background: rgba(15,22,40,0.9); position: relative; display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; transition: all 0.15s; }
+  .skill-btn:hover { border-color: #7ec8ff; box-shadow: 0 0 12px rgba(126,200,255,0.5); }
+  .skill-btn.ready { border-color: #5fb0ff; }
+  .skill-btn .key { position: absolute; top: 2px; left: 4px; font-size: 11px; color: #8fa; }
+  .skill-btn .cd { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.7); color: #fff; font-size: 14px; text-align: center; }
+  .skill-btn .desc { position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%); width: 170px; background: rgba(10,14,26,0.95); border: 1px solid #3a4a7a; border-radius: 6px; padding: 8px; font-size: 12px; display: none; white-space: normal; z-index: 100; }
+  .skill-btn:hover .desc { display: block; }
+
+  #starSigil { bottom: 10px; right: 10px; }
+
+  #sidePanel { top: 60px; right: 10px; width: 200px; background: rgba(10,16,30,0.85); border: 1px solid #2a3a5a; border-radius: 8px; padding: 10px; font-size: 12px; }
+  #sidePanel h3 { font-size: 13px; color: #7ec8ff; margin-bottom: 6px; }
+  .info-row { display: flex; justify-content: space-between; margin: 3px 0; }
+
+  #runePanel { top: 50%; left: 50%; transform: translate(-50%,-50%); width: 660px; background: rgba(10,16,30,0.96); border: 1px solid #4a6aaa; border-radius: 12px; padding: 20px; display: none; z-index: 200; }
+  #runePanel.show { display: block; }
+  #runePanel h2 { color: #7ec8ff; margin-bottom: 14px; text-align: center; }
+  .rune-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .rune-tab { padding: 6px 14px; background: #1a2440; border: 1px solid #3a4a7a; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .rune-tab.active { background: #2a4a8a; border-color: #7ec8ff; }
+  .rune-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-height: 320px; overflow-y: auto; }
+  .rune-card { background: #151c2e; border: 1px solid #2a3a5a; border-radius: 8px; padding: 10px; cursor: pointer; transition: all 0.15s; }
+  .rune-card:hover { border-color: #7ec8ff; }
+  .rune-card.equipped { border-color: #ffcc44; box-shadow: 0 0 8px rgba(255,204,68,0.4); }
+  .rune-card .rn { font-weight: bold; color: #aaccff; font-size: 13px; }
+  .rune-card .rt { font-size: 11px; color: #88a; margin-top: 3px; }
+  .equipped-list { margin-top: 14px; padding-top: 14px; border-top: 1px solid #2a3a5a; display: flex; justify-content: space-between; align-items: center; }
+  .equipped-slots { display: flex; gap: 8px; flex: 1; margin-right: 12px; }
+  .slot { flex: 1; height: 46px; background: #0f1525; border: 1px dashed #3a4a7a; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #668; text-align: center; padding: 4px; }
+  .slot.filled { border-style: solid; border-color: #ffcc44; color: #ffdd88; }
+  #runeClose { padding: 8px 20px; background: #2a4a8a; border: 1px solid #5fb0ff; border-radius: 6px; color: #fff; cursor: pointer; }
+
+  #menu { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #0a1430 0%, #03060f 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 300; }
+  #menu h1 { font-size: 56px; background: linear-gradient(90deg, #5fb0ff, #aa77ff, #ff7788); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; letter-spacing: 8px; }
+  #menu .tag3d { font-size: 20px; color: #aa77ff; letter-spacing: 12px; margin-bottom: 6px; }
+  #menu .sub { color: #8899bb; font-size: 15px; margin-bottom: 36px; letter-spacing: 4px; }
+  .menu-btn { padding: 14px 48px; font-size: 18px; background: linear-gradient(135deg, #2a4a8a, #4a6aaa); border: 1px solid #5fb0ff; border-radius: 8px; color: #fff; cursor: pointer; margin: 8px; transition: all 0.2s; letter-spacing: 4px; }
+  .menu-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(95,176,255,0.4); }
+  #howto { max-width: 720px; margin-top: 26px; background: rgba(15,22,40,0.7); border: 1px solid #2a3a5a; border-radius: 10px; padding: 18px; font-size: 13px; line-height: 1.9; color: #aabbdd; display: none; }
+  #howto.show { display: block; }
+  #howto h3 { color: #7ec8ff; margin-bottom: 8px; }
+  #howto b { color: #ffcc66; }
+
+  #result { position: absolute; inset: 0; background: rgba(5,8,15,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 400; }
+  #result.show { display: flex; }
+  #result h2 { font-size: 64px; margin-bottom: 20px; }
+  #result.win h2 { color: #5fff8a; text-shadow: 0 0 30px rgba(95,255,138,0.6); }
+  #result.lose h2 { color: #ff5577; text-shadow: 0 0 30px rgba(255,85,119,0.6); }
+  #result .stats { color: #aabbdd; font-size: 14px; margin-bottom: 30px; text-align: center; line-height: 2; }
+
+  #toast { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); background: rgba(10,16,30,0.9); border: 1px solid #4a6aaa; border-radius: 6px; padding: 10px 24px; font-size: 14px; color: #aaccff; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 150; }
+  #toast.show { opacity: 1; }
+
+  #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 14px; height: 14px; pointer-events: none; z-index: 90; display: none; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(160,220,255,0.9); }
+  #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #crosshair::after { left: 0; top: 6px; width: 14px; height: 2px; }
+
+  #interactTip { position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%); background: rgba(10,16,30,0.85); border: 1px solid #4a6aaa; border-radius: 6px; padding: 8px 20px; font-size: 13px; color: #aaccff; display: none; pointer-events: none; z-index: 120; }
+  #interactTip .bar { width: 180px; height: 8px; background: #151c2e; border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  #interactTip .bar div { height: 100%; background: linear-gradient(90deg,#5fb0ff,#aa77ff); width: 0%; }
+
+  #pauseHint { position: absolute; inset: 0; background: rgba(5,8,15,0.7); display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 250; cursor: pointer; }
+  #pauseHint.show { display: flex; }
+  #pauseHint h2 { color: #7ec8ff; font-size: 32px; letter-spacing: 6px; margin-bottom: 12px; }
+  #pauseHint p { color: #8899bb; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div id="topbar">
+    <div class="resonance-wrap">
+      <div class="res-label ally">我方星枢</div>
+      <div class="res-bar"><div class="res-fill ally" id="resAlly" style="width:0%"></div></div>
+      <div class="vs">VS</div>
+      <div class="res-bar"><div class="res-fill enemy" id="resEnemy" style="width:0%"></div></div>
+      <div class="res-label enemy">敌方星枢</div>
+    </div>
+  </div>
+  <div id="clock">00:00</div>
+  <div id="tide">潮汐：平衡</div>
+
+  <div id="heroPanel" class="panel">
+    <div class="hero-name" id="heroName">脉导·逐光</div>
+    <div class="stat-bar"><div class="stat-fill hp-fill" id="hpFill" style="width:100%"></div><div class="stat-text" id="hpText"></div></div>
+    <div class="stat-bar"><div class="stat-fill pulse-fill" id="pulseFill" style="width:100%"></div><div class="stat-text" id="pulseText"></div></div>
+    <div class="stat-bar"><div class="stat-fill load-fill" id="loadFill" style="width:0%"></div><div class="stat-text" id="loadText"></div></div>
+    <div style="font-size:11px;color:#88a;margin-top:4px;" id="posInfo">星能: 0</div>
+  </div>
+
+  <div id="skillBar" class="panel">
+    <div class="skill-btn" id="s1" data-skill="0"><span class="key">Q</span><span class="desc"></span></div>
+    <div class="skill-btn" id="s2" data-skill="1"><span class="key">Shift</span><span class="desc"></span></div>
+    <div class="skill-btn" id="s3" data-skill="2"><span class="key">E</span><span class="desc"></span></div>
+    <div class="skill-btn" id="s4" data-skill="3"><span class="key">R</span><span class="desc"></span></div>
+  </div>
+
+  <div id="starSigil" class="panel">
+    <div class="skill-btn" id="sigil"><span class="key">F</span><span class="desc">星契·隙跃：朝移动方向短距闪烁</span></div>
+  </div>
+
+  <div id="sidePanel" class="panel">
+    <h3>脉衡对线</h3>
+    <div class="info-row"><span>上路衡值</span><span id="bal1">50</span></div>
+    <div class="info-row"><span>下路衡值</span><span id="bal2">50</span></div>
+    <h3 style="margin-top:8px;">战况</h3>
+    <div class="info-row"><span>占领节点</span><span id="nodeCount">0/6</span></div>
+    <div class="info-row"><span>击杀</span><span id="killsVal">0</span></div>
+    <div class="info-row"><span>星能</span><span id="energyVal">0</span></div>
+    <h3 style="margin-top:8px;">操作</h3>
+    <div style="color:#8899bb;line-height:1.8;font-size:11px;">
+      WASD 移动 · 鼠标 镜头<br>左键 普攻 · Shift 脉动冲击<br>Q 星隙冲刺 · E 锁链 · R 大招<br>空格 跳跃 · F 隙跃 · C 换镜头<br>G 撷取星能 · T 归脉跃迁<br>B 星纹构型 · ESC 暂停
+    </div>
+  </div>
+
+  <div id="runePanel" class="panel">
+    <h2>星纹构型</h2>
+    <div class="rune-tabs">
+      <div class="rune-tab active" data-tier="base">基础星纹</div>
+      <div class="rune-tab" data-tier="deriv">衍生星纹</div>
+      <div class="rune-tab" data-tier="reson">共振星纹</div>
+    </div>
+    <div class="rune-grid" id="runeGrid"></div>
+    <div class="equipped-list">
+      <div class="equipped-slots" id="equippedSlots"></div>
+      <button id="runeClose">返回战斗</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <h1>星枢共振</h1>
+    <div class="tag3d">3 D 版</div>
+    <div class="sub">孤 枢 竞 锋 · 1 v 1</div>
+    <button class="menu-btn" id="btnStart">开始对战</button>
+    <button class="menu-btn" id="btnHow">玩法说明</button>
+    <div id="howto">
+      <h3>星枢共振 3D · 孤枢竞锋</h3>
+      这是一个浮空星台战场：占领<b>脉节点</b>积累<b>共振值</b>，共振值先满 <b>1000</b> 或摧毁敌方<b>星枢核心</b>即获胜。<br>
+      · <b>脉节点</b>：站上节点读条占领（4秒），已占领节点持续产出共振值并孵化<b>流荧</b>推进。<br>
+      · <b>脉衡对线</b>：每路衡值由双方流荧数量拉扯，衡值&gt;50 时可在该路节点<b>撷取星能</b>（G键）；衡值≥80 触发<b>域溢</b>，该路流荧大幅加速。<br>
+      · <b>脉息/负荷</b>：技能消耗脉息（自动回复），同时累积负荷；负荷满则<b>过载</b>3秒（无法施法）。<br>
+      · <b>星涡之心</b>：中央高台的中立星涡，击杀获得伤害加成与大量共振；下路<b>隅涡</b>提供少量共振。<br>
+      · <b>共振潮汐</b>：涨潮全体加速 / 退潮冷却缩短，周期性轮换。<br>
+      · <b>浮空星台</b>：注意脚下！坠入虚空会被拉回本方星枢并受伤。利用<b>跳跃</b>抄近路。<br>
+      · <b>星契·隙跃</b>（F）：短距离闪烁；<b>归脉跃迁</b>（T）：读条返回本方星枢。<br>
+      · <b>星纹构型</b>（B）：自由镶嵌星纹强化英雄，基础×3 + 衍生×2 + 共振×1。
+    </div>
+  </div>
+
+  <div id="result">
+    <h2 id="resultTitle">胜利</h2>
+    <div class="stats" id="resultStats"></div>
+    <button class="menu-btn" onclick="location.reload()">再来一局</button>
+  </div>
+
+  <div id="toast"></div>
+  <div id="crosshair"></div>
+  <div id="interactTip"><span id="interactText"></span><div class="bar"><div id="interactBar"></div></div></div>
+  <div id="pauseHint"><h2>已 暂 停</h2><p>点击画面继续战斗（ESC 已释放鼠标）</p></div>
+</div>
+
+<script type="module">
+import * as THREE from './lib/three.module.js';
+
+// ==================== 配置 ====================
+const G = 22, JUMP_V = 9.5;
+const TEAM_COLOR = { ally: 0x4db8ff, enemy: 0xff6655, neutral: 0x9988cc };
+
+// 原创英雄模型数据（由 blender/build_heroes.py 导出，构建时注入）
+const HERO_MODELS = {};
+
+const PLATFORMS = [
+  { id:'allyBase', x:-58, y:0, z:0, r:9 },
+  { id:'enemyBase', x:58, y:0, z:0, r:9 },
+  { id:'T1', x:-30, y:0, z:-18, r:5, node:true, lane:'top' },
+  { id:'T2', x:-2,  y:3, z:-24, r:5, node:true, lane:'top' },
+  { id:'T3', x:28,  y:6, z:-18, r:5, node:true, lane:'top' },
+  { id:'B1', x:-30, y:0, z:18,  r:5, node:true, lane:'bot' },
+  { id:'B2', x:-2,  y:3, z:24,  r:5, node:true, lane:'bot' },
+  { id:'B3', x:28,  y:6, z:18,  r:5, node:true, lane:'bot' },
+  { id:'vortex', x:0, y:8, z:0, r:7 },
+  { id:'corner', x:-30, y:0, z:30, r:3.5 },
+];
+const BRIDGES = [
+  { x1:-53, y1:0, z1:-2,  x2:-33, y2:0, z2:-15, w:3 },
+  { x1:-27, y1:0, z1:-20, x2:-5,  y2:3, z2:-22.5, w:3 },
+  { x1:1,   y1:3, z1:-22.5, x2:25, y2:6, z2:-19.5, w:3 },
+  { x1:31,  y1:6, z1:-16, x2:53,  y2:0, z2:-2, w:3 },
+  { x1:-53, y1:0, z1:2,   x2:-33, y2:0, z2:15, w:3 },
+  { x1:-27, y1:0, z1:20,  x2:-5,  y2:3, z2:22.5, w:3 },
+  { x1:1,   y1:3, z1:22.5, x2:25, y2:6, z2:19.5, w:3 },
+  { x1:31,  y1:6, z1:16,  x2:53,  y2:0, z2:2, w:3 },
+  { x1:-1.5,y1:3, z1:-19.5, x2:-0.5, y2:8, z2:-6.5, w:2.6 },
+  { x1:-1.5,y1:3, z1:19.5,  x2:-0.5, y2:8, z2:6.5,  w:2.6 },
+  { x1:-30, y1:0, z1:21,  x2:-30, y2:0, z2:27, w:2.4 },
+];
+const WAYPOINTS = {
+  top: [ [-54,0,-2],[-30,0,-18],[-2,3,-24],[28,6,-18],[54,0,-2],[57,0,0] ],
+  bot: [ [-54,0,2],[-30,0,18],[-2,3,24],[28,6,18],[54,0,2],[57,0,0] ],
+};
+
+const HERO_PLAYER = {
+  name: '脉导·逐光', modelTag: 'zg', hp: 3200, speed: 9.8, atkDmg: 90, atkCd: 0.4,
+  skills: [
+    { name: '星隙冲刺', icon: '✦', cd: 6,  pulse: 15, load: 10, desc: '向镜头方向疾冲 8m，可穿越战场间隙' },
+    { name: '脉动冲击', icon: '◉', cd: 9,  pulse: 25, load: 20, desc: '以自身为中心爆发，220 伤害并击退周围敌人' },
+    { name: '牵脉锁链', icon: '⌁', cd: 12, pulse: 20, load: 25, desc: '链接 14m 内敌方英雄 3 秒：持续伤害并减速 40%' },
+    { name: '星涌贯冲', icon: '☄', cd: 40, pulse: 40, load: 35, desc: '释放贯穿星涌，对直线路径造成 450 伤害' },
+  ],
+};
+const HERO_AI = {
+  name: '荧猎·碎萤', modelTag: 'sy', hp: 3000, speed: 8.4, atkDmg: 70, atkCd: 0.9,
+  skills: [
+    { name: '碎萤斩', cd: 5,  range: 3.5, dmg: 160 },
+    { name: '荧爆弹', cd: 8,  range: 10,  dmg: 240 },
+    { name: '猎影牵', cd: 13, range: 12,  dmg: 100 },
+    { name: '荧潮降临', cd: 45, range: 99, dmg: 0 },
+  ],
+};
+
+const RUNES = [
+  { id:'r1', tier:'base', name:'驰脉纹', fx:{speed:0.08}, desc:'移动速度 +8%' },
+  { id:'r2', tier:'base', name:'碎荧纹', fx:{flowDmg:0.35}, desc:'对流荧/星涡伤害 +35%' },
+  { id:'r3', tier:'base', name:'断衡纹', fx:{balancePush:2}, desc:'普攻命中额外推动该路衡值' },
+  { id:'r4', tier:'base', name:'韧甲纹', fx:{hp:400}, desc:'生命上限 +400' },
+  { id:'r5', tier:'base', name:'迅捷纹', fx:{cdr:0.12}, desc:'技能冷却 -12%' },
+  { id:'r6', tier:'base', name:'聚能纹', fx:{pulseRegen:0.5}, desc:'脉息回复速度 +50%' },
+  { id:'r7', tier:'deriv', name:'汲星纹', fx:{harvest:0.5}, desc:'撷取星能速度 +50%、收益 +15' },
+  { id:'r8', tier:'deriv', name:'衡守纹', fx:{dmgReduce:0.15}, desc:'所在路衡值>60 时受伤 -15%' },
+  { id:'r9', tier:'deriv', name:'跃空纹', fx:{jump:0.35}, desc:'跳跃高度 +35%，落地后短暂加速' },
+  { id:'r10', tier:'deriv', name:'裂隙纹', fx:{sigilCd:10, sigilRange:0.5}, desc:'隙跃距离 +50%、冷却 -10s' },
+  { id:'r11', tier:'reson', name:'脉涌共振', fx:{resOnHit:8}, desc:'技能命中敌方英雄 +8 共振值' },
+  { id:'r12', tier:'reson', name:'星潮共鸣', fx:{tideBoost:1}, desc:'共振潮汐对你方效果翻倍' },
+];
+const RUNE_CAP = { base: 3, deriv: 2, reson: 1 };
+
+// ==================== 全局状态 ====================
+const game = {
+  state: 'menu', paused: false, time: 0,
+  res: { ally: 0, enemy: 0 },
+  buff: { ally: { dmg: 1, t: 0 }, enemy: { dmg: 1, t: 0 } },
+  energy: 0, playerKills: 0,
+  tide: 'calm', tideT: 0,
+  lanes: { top: { balance: 50, surge: 0, surgeCd: 0 }, bot: { balance: 50, surge: 0, surgeCd: 0 } },
+  equipped: [],
+  runeTab: 'base',
+};
+
+// ==================== 场景基础 ====================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05070f, 0.0075);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 900);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = false;
+document.body.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+
+scene.add(new THREE.AmbientLight(0x445588, 1.5));
+const dirLight = new THREE.DirectionalLight(0x99bbff, 1.6);
+dirLight.position.set(40, 80, 30);
+scene.add(dirLight);
+const underLight = new THREE.PointLight(0x6644aa, 1.2, 220);
+underLight.position.set(0, -25, 0);
+scene.add(underLight);
+
+// 星空
+{
+  const n = 1600, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const palette = [[0.7,0.85,1],[1,0.8,0.9],[0.8,0.7,1],[1,1,0.95]];
+  for (let i = 0; i < n; i++) {
+    const r = 260 + Math.random() * 380;
+    const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    pos[i*3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i*3+1] = r * Math.cos(ph) * 0.6 - 40;
+    pos[i*3+2] = r * Math.sin(ph) * Math.sin(th);
+    const c = palette[(Math.random() * palette.length) | 0];
+    col[i*3] = c[0]; col[i*3+1] = c[1]; col[i*3+2] = c[2];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.7, vertexColors: true, transparent: true, opacity: 0.95, fog: false })));
+}
+// 星云
+function makeNebula(color, x, y, z, s) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, color + 'aa'); grad.addColorStop(0.5, color + '44'); grad.addColorStop(1, color + '00');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, fog: false, depthWrite: false }));
+  sp.position.set(x, y, z); sp.scale.set(s, s, 1);
+  scene.add(sp);
+}
+makeNebula('#3355ff', -180, 40, -260, 300);
+makeNebula('#aa44ff', 220, -30, -200, 260);
+makeNebula('#ff5588', 60, 90, 300, 280);
+// 漂浮尘埃
+let dust;
+{
+  const n = 260, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    pos[i*3] = (Math.random() - 0.5) * 160;
+    pos[i*3+1] = Math.random() * 24 - 4;
+    pos[i*3+2] = (Math.random() - 0.5) * 90;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  dust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x6688cc, size: 0.35, transparent: true, opacity: 0.5 }));
+  scene.add(dust);
+}
+
+// ==================== 地形构建 ====================
+function groundAt(x, z, maxY = 100) {
+  let best = -Infinity;
+  for (const p of PLATFORMS) {
+    const dx = x - p.x, dz = z - p.z;
+    if (dx*dx + dz*dz <= p.r * p.r && p.y <= maxY && p.y > best) best = p.y;
+  }
+  for (const b of BRIDGES) {
+    const dx = b.x2 - b.x1, dz = b.z2 - b.z1;
+    const len2 = dx*dx + dz*dz;
+    const t = ((x - b.x1) * dx + (z - b.z1) * dz) / len2;
+    if (t < 0 || t > 1) continue;
+    const px = b.x1 + dx * t, pz = b.z1 + dz * t;
+    const ddx = x - px, ddz = z - pz;
+    if (ddx*ddx + ddz*ddz <= (b.w/2 + 0.35) ** 2) {
+      const y = b.y1 + (b.y2 - b.y1) * t;
+      if (y <= maxY && y > best) best = y;
+    }
+  }
+  return best;
+}
+
+const platMat = new THREE.MeshStandardMaterial({ color: 0x1c2a4a, roughness: 0.65, metalness: 0.45, emissive: 0x0a1430, emissiveIntensity: 0.7 });
+const underMat = new THREE.MeshStandardMaterial({ color: 0x101a30, roughness: 0.9, transparent: true, opacity: 0.85 });
+
+for (const p of PLATFORMS) {
+  const geo = new THREE.CylinderGeometry(p.r, p.r * 0.9, 0.9, 6);
+  const m = new THREE.Mesh(geo, platMat);
+  m.position.set(p.x, p.y - 0.45, p.z);
+  scene.add(m);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x4a8aff, transparent: true, opacity: 0.9 }));
+  edges.position.copy(m.position);
+  scene.add(edges);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.72, p.r * 1.3, 6), underMat);
+  cone.rotation.x = Math.PI;
+  cone.position.set(p.x, p.y - 0.9 - p.r * 0.65, p.z);
+  scene.add(cone);
+}
+for (const b of BRIDGES) {
+  const dx = b.x2 - b.x1, dy = b.y2 - b.y1, dz = b.z2 - b.z1;
+  const len = Math.hypot(dx, dy, dz);
+  const geo = new THREE.BoxGeometry(b.w, 0.35, len);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x22355e, roughness: 0.6, metalness: 0.4, transparent: true, opacity: 0.92, emissive: 0x0c1836, emissiveIntensity: 0.8 }));
+  m.position.set((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 - 0.18, (b.z1 + b.z2) / 2);
+  m.lookAt(b.x2, b.y2 - 0.18, b.z2);
+  scene.add(m);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3a6acc, transparent: true, opacity: 0.55 }));
+  edges.position.copy(m.position); edges.quaternion.copy(m.quaternion);
+  scene.add(edges);
+}
+// 远景装饰浮岛
+for (const d of [[-90, -14, -60, 7], [95, -20, 45, 9], [10, -30, -80, 6], [-40, 22, 70, 5]]) {
+  const geo = new THREE.CylinderGeometry(d[3], d[3] * 0.85, 1.4, 6);
+  const m = new THREE.Mesh(geo, underMat.clone());
+  m.position.set(d[0], d[1], d[2]);
+  scene.add(m);
+}
+
+// ==================== 节点 ====================
+const nodes = [];
+class GameNode {
+  constructor(plat) {
+    this.plat = plat; this.lane = plat.lane;
+    this.owner = null; this.progress = 0; this.capTeam = null;
+    this.spawnT = 6 + Math.random() * 4; this.harvestCd = 0;
+    const cg = new THREE.OctahedronGeometry(1.1);
+    cg.scale(1, 1.9, 1);
+    this.crystal = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: TEAM_COLOR.neutral, emissive: TEAM_COLOR.neutral, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.6, transparent: true, opacity: 0.95 }));
+    this.crystal.position.set(plat.x, plat.y + 2.4, plat.z);
+    scene.add(this.crystal);
+    this.ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.08, 8, 40), new THREE.MeshBasicMaterial({ color: TEAM_COLOR.neutral, transparent: true, opacity: 0.6 }));
+    this.ring.rotation.x = Math.PI / 2;
+    this.ring.position.set(plat.x, plat.y + 0.15, plat.z);
+    scene.add(this.ring);
+  }
+  setColor(team) {
+    const c = team ? TEAM_COLOR[team] : TEAM_COLOR.neutral;
+    this.crystal.material.color.setHex(c);
+    this.crystal.material.emissive.setHex(c);
+    this.ring.material.color.setHex(c);
+  }
+  update(dt) {
+    this.crystal.rotation.y += dt * 0.8;
+    this.crystal.position.y = this.plat.y + 2.4 + Math.sin(game.time * 1.5 + this.plat.x) * 0.25;
+    this.ring.rotation.z += dt * 0.4;
+    this.harvestCd = Math.max(0, this.harvestCd - dt);
+    // 占领判定
+    let allyN = 0, enemyN = 0;
+    for (const h of heroes) {
+      if (h.dead) continue;
+      const dx = h.pos.x - this.plat.x, dz = h.pos.z - this.plat.z;
+      if (dx*dx + dz*dz < 4.5*4.5 && Math.abs(h.pos.y - this.plat.y) < 2.5) {
+        if (h.team === 'ally') allyN++; else enemyN++;
+      }
+    }
+    const capTeam = allyN > 0 && enemyN === 0 ? 'ally' : enemyN > 0 && allyN === 0 ? 'enemy' : null;
+    if (capTeam && this.owner !== capTeam) {
+      if (this.capTeam !== capTeam) { this.capTeam = capTeam; this.progress = 0; }
+      this.progress += 25 * dt;
+      if (this.progress >= 100) {
+        this.owner = capTeam; this.progress = 0; this.capTeam = null;
+        this.setColor(capTeam);
+        toast(capTeam === 'ally' ? '已占领脉节点！共振值产出中' : '敌方占领了脉节点！');
+      }
+    } else {
+      this.progress = Math.max(0, this.progress - 20 * dt);
+      if (this.progress === 0) this.capTeam = null;
+    }
+    // 产流荧
+    if (this.owner) {
+      this.spawnT -= dt;
+      if (this.spawnT <= 0) {
+        this.spawnT = 10;
+        const wpIdx = WAYPOINTS[this.lane].findIndex(w => Math.abs(w[0] - this.plat.x) < 6 && Math.abs(w[2] - this.plat.z) < 6);
+        for (let i = 0; i < 2; i++) spawnFlow(this.owner, this.lane, Math.max(0, wpIdx));
+      }
+    }
+  }
+}
+
+// ==================== 基地核心 ====================
+const cores = {};
+function makeCore(team, plat) {
+  const g = new THREE.OctahedronGeometry(2.0);
+  g.scale(1, 2.1, 1);
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: TEAM_COLOR[team], emissive: TEAM_COLOR[team], emissiveIntensity: 1.1, roughness: 0.15, metalness: 0.7 }));
+  mesh.position.set(plat.x, plat.y + 3.4, plat.z);
+  scene.add(mesh);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.12, 8, 48), new THREE.MeshBasicMaterial({ color: TEAM_COLOR[team], transparent: true, opacity: 0.5 }));
+  halo.rotation.x = Math.PI / 2;
+  halo.position.set(plat.x, plat.y + 0.2, plat.z);
+  scene.add(halo);
+  cores[team] = { team, mesh, halo, pos: mesh.position, hp: 1500, maxHp: 1500, plat };
+}
+makeCore('ally', PLATFORMS[0]);
+makeCore('enemy', PLATFORMS[1]);
+
+// ==================== 星涡 / 隅涡 ====================
+const mobs = [];
+class VortexMob {
+  constructor(kind, x, y, z) {
+    this.kind = kind;
+    this.hp = kind === 'star' ? 1500 : 800;
+    this.maxHp = this.hp;
+    this.respawnT = 0; this.alive = true;
+    const geo = kind === 'star' ? new THREE.IcosahedronGeometry(1.5, 1) : new THREE.OctahedronGeometry(0.9);
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xaa66ff, emissive: 0x8844ee, emissiveIntensity: 1.2, roughness: 0.25, metalness: 0.5 }));
+    if (kind === 'corner') { this.mesh.material = this.mesh.material.clone(); this.mesh.material.color.setHex(0x66ffcc); this.mesh.material.emissive.setHex(0x33cc99); }
+    this.mesh.position.set(x, y, z);
+    this.baseY = y;
+    scene.add(this.mesh);
+    mobs.push(this);
+  }
+  update(dt) {
+    if (!this.alive) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) { this.alive = true; this.hp = this.maxHp; this.mesh.visible = true; toast(this.kind === 'star' ? '星涡之心再度凝聚！' : '隅涡重现'); }
+      return;
+    }
+    this.mesh.rotation.y += dt * (this.kind === 'star' ? 0.6 : 1.2);
+    this.mesh.rotation.x += dt * 0.2;
+    this.mesh.position.y = this.baseY + Math.sin(game.time * 2) * 0.3;
+  }
+  takeDamage(dmg, from) {
+    if (!this.alive) return;
+    this.hp -= dmg;
+    if (this.hp <= 0) {
+      this.alive = false; this.mesh.visible = false;
+      this.respawnT = this.kind === 'star' ? 90 : 60;
+      const team = from && from.team ? from.team : 'ally';
+      if (this.kind === 'star') {
+        game.buff[team] = { dmg: 1.2, t: 60 };
+        game.res[team] = Math.min(1000, game.res[team] + 100);
+        toast(team === 'ally' ? '击杀星涡之心！伤害 +20%，共振 +100' : '敌方击杀了星涡之心！');
+      } else {
+        game.res[team] = Math.min(1000, game.res[team] + 50);
+        toast(team === 'ally' ? '击杀隅涡！共振 +50' : '敌方击杀了隅涡');
+      }
+    }
+  }
+}
+new VortexMob('star', 0, 8 + 2.2, 0);
+new VortexMob('corner', -30, 0 + 1.6, 30);
+
+// ==================== 血条 ====================
+function makeHpBar(w, color) {
+  const grp = new THREE.Group();
+  const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x0a0f1e, depthTest: false, transparent: true, opacity: 0.8 }));
+  bg.scale.set(w, w * 0.12, 1);
+  const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 }));
+  fg.center.set(0, 0.5);
+  fg.position.x = -w / 2;
+  fg.scale.set(w, w * 0.085, 1);
+  grp.add(bg); grp.add(fg);
+  grp.userData.fg = fg; grp.userData.w = w;
+  return grp;
+}
+function setHpBar(grp, pct) {
+  grp.userData.fg.scale.x = Math.max(0.001, grp.userData.w * Math.max(0, pct));
+}
+
+// ==================== 英雄 ====================
+// 用 Blender 导出的原创模型数据构建 Three.js 网格
+function buildHeroModel(tag) {
+  const data = HERO_MODELS[tag];
+  if (!data || !data.parts || !data.parts.length) return null;
+  const root = new THREE.Group();
+  const zUp = new THREE.Group();
+  zUp.rotation.x = -Math.PI / 2;   // Blender Z 轴向上 -> Three.js Y 轴向上
+  for (const p of data.parts) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p.v, 3));
+    geo.setIndex(p.i);
+    geo.computeVertexNormals();
+    const base = new THREE.Color(p.c[0], p.c[1], p.c[2]);
+    const glow = p.e && p.e.length === 4 && p.e[3] > 0;
+    const m = new THREE.MeshStandardMaterial({
+      color: base, roughness: 0.42, metalness: 0.38,
+      emissive: glow ? new THREE.Color(p.e[0], p.e[1], p.e[2]) : 0x000000,
+      emissiveIntensity: glow ? Math.min(p.e[3], 1.5) : 0
+    });
+    zUp.add(new THREE.Mesh(geo, m));
+  }
+  const facing = new THREE.Group();
+  facing.rotation.y = Math.PI;     // 模型正面朝 +Z
+  facing.add(zUp);
+  facing.scale.setScalar(0.92);
+  root.add(facing);
+  return root;
+}
+
+const heroes = [];
+class Hero {
+  constructor(def, team, isAI) {
+    this.def = def; this.team = team; this.isAI = isAI;
+    this.baseMaxHp = def.hp;
+    this.maxHp = def.hp; this.hp = def.hp;
+    this.pulse = 100; this.load = 0; this.overload = 0;
+    this.vel = new THREE.Vector3(); this.kb = new THREE.Vector3();
+    this.grounded = true; this.dead = false; this.respawnT = 0;
+    this.atkT = 0; this.slow = 0; this.slowT = 0;
+    this.harvesting = 0; this.harvestNode = null;
+    this.channeling = 0; this.sigilCd = 0; this.recallCd = 0;
+    this.dashT = 0; this.dashDir = new THREE.Vector3();
+    this.skillCds = [0, 0, 0, 0];
+    this.lastHurtT = -99; this.speedBoostT = 0;
+    // AI 状态
+    this.aiMode = 'push'; this.aiLane = 'top'; this.aiWpIdx = 0; this.aiThinkT = 0; this.aiStrafe = 1;
+
+    const color = TEAM_COLOR[team];
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, roughness: 0.4, metalness: 0.3 });
+    const g = new THREE.Group();
+    const model = buildHeroModel(def.modelTag);
+    if (model) {
+      g.add(model);
+    } else {
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 4, 12), mat);
+      body.position.y = 1.0;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 12), mat);
+      head.position.y = 1.95;
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.2, 0.55);
+      g.add(body, head, nose);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.08;
+    g.add(ring);
+    this.hpBar = makeHpBar(1.7, color);
+    this.hpBar.position.y = 2.65;
+    g.add(this.hpBar);
+    this.mesh = g;
+    scene.add(g);
+
+    const spawn = team === 'ally' ? PLATFORMS[0] : PLATFORMS[1];
+    this.pos = g.position;
+    this.pos.set(spawn.x, spawn.y, spawn.z + (team === 'ally' ? 2 : -2));
+    this.homePos = new THREE.Vector3(spawn.x, spawn.y, spawn.z);
+    heroes.push(this);
+  }
+  get fx() { return this.isAI ? {} : runeFx(); }
+  get speed() {
+    let s = this.def.speed;
+    if (this.fx.speed) s *= 1 + this.fx.speed;
+    if (game.tide === 'rise') s *= this.team === 'ally' && this.fx.tideBoost ? 1.24 : 1.12;
+    if (this.overload > 0) s *= 0.7;
+    if (this.slowT > 0) s *= 1 - this.slow;
+    if (this.speedBoostT > 0) s *= 1.15;
+    if (this.harvesting > 0 || this.channeling > 0) s = 0;
+    return s;
+  }
+  hurtMult() {
+    let m = 1;
+    if (this.fx.dmgReduce) {
+      const lane = this.currentLane();
+      if (lane && game.lanes[lane].balance > 60) m -= this.fx.dmgReduce;
+    }
+    return m;
+  }
+  currentLane() {
+    if (this.pos.z < -8) return 'top';
+    if (this.pos.z > 8) return 'bot';
+    return null;
+  }
+  takeDamage(dmg, from) {
+    if (this.dead) return;
+    this.hp -= dmg * this.hurtMult();
+    this.lastHurtT = game.time;
+    this.harvesting = 0; this.channeling = 0;
+    const mat = this.mesh.children[0].material;
+    mat.emissiveIntensity = 1.6;
+    setTimeout(() => mat.emissiveIntensity = 0.5, 120);
+    if (this.hp <= 0) this.die(from);
+  }
+  die(from) {
+    this.dead = true; this.mesh.visible = false;
+    this.respawnT = 6 + Math.min(6, game.time / 60);
+    this.hp = 0;
+    const killerTeam = from && from.team ? from.team : (this.team === 'ally' ? 'enemy' : 'ally');
+    game.res[killerTeam] = Math.min(1000, game.res[killerTeam] + 50);
+    if (this.team === 'enemy') game.playerKills++;
+    toast(this.team === 'enemy' ? '击杀敌方英雄！共振 +50' : '你被击杀了，星魂归序中…');
+  }
+  respawn() {
+    this.dead = false;
+    this.hp = this.maxHp; this.pulse = 100; this.load = 0; this.overload = 0;
+    this.pos.copy(this.homePos);
+    this.vel.set(0, 0, 0); this.kb.set(0, 0, 0);
+    this.mesh.visible = true;
+  }
+  tryCast(i) {
+    if (this.dead || this.overload > 0 || this.harvesting > 0 || this.channeling > 0) return false;
+    const sk = this.def.skills[i];
+    let cd = sk.cd;
+    const cdr = (this.fx.cdr || 0) + (game.tide === 'ebb' ? (this.team === 'ally' && this.fx.tideBoost ? 0.4 : 0.2) : 0);
+    cd *= 1 - Math.min(0.5, cdr);
+    if (this.skillCds[i] > 0) return false;
+    if (this.pulse < sk.pulse) { if (!this.isAI) toast('脉息不足'); return false; }
+    if (this.load + sk.load > 100 && this.load < 100) { /* 允许但会过载 */ }
+    this.pulse -= sk.pulse;
+    this.load = Math.min(100, this.load + sk.load);
+    if (this.load >= 100) { this.overload = 3; if (!this.isAI) toast('过载！3 秒无法施法'); }
+    this.skillCds[i] = cd;
+    this['cast' + i]();
+    return true;
+  }
+  // —— 玩家技能 ——
+  cast0() { // 星隙冲刺
+    const dir = this.isAI ? dirTo(this, player.pos) : camForward();
+    this.dashDir.copy(dir); this.dashT = 0.18;
+    spawnRingFx(this.pos, TEAM_COLOR[this.team], 2);
+  }
+  cast1() { // 脉动冲击
+    spawnRingFx(this.pos, TEAM_COLOR[this.team], 6);
+    const r = 6, self = this;
+    for (const h of heroes) {
+      if (h === self || h.dead || h.team === self.team) continue;
+      if (h.pos.distanceTo(self.pos) < r + 0.6) {
+        dealDamage(h, 220, self);
+        const kd = h.pos.clone().sub(self.pos).setY(0).normalize().multiplyScalar(10);
+        h.kb.add(kd);
+      }
+    }
+    for (const f of flows) {
+      if (f.dead || f.team === self.team) continue;
+      if (f.pos.distanceTo(self.pos) < r) { dealDamage(f, 220, self); const kd = f.pos.clone().sub(self.pos).setY(0).normalize().multiplyScalar(8); f.kb.add(kd); }
+    }
+    for (const m of mobs) if (m.alive && m.mesh.position.distanceTo(self.pos) < r + 1.4) m.takeDamage(220 * (1 + (this.fx.flowDmg || 0)), self);
+  }
+  cast2() { // 牵脉锁链
+    let best = null, bd = 14;
+    for (const h of heroes) {
+      if (h === this || h.dead || h.team === this.team) continue;
+      const d = h.pos.distanceTo(this.pos);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (!best) { if (!this.isAI) toast('范围内无敌方英雄'); this.skillCds[2] = 1; this.pulse += 20; this.load = Math.max(0, this.load - 25); return; }
+    links.push({ from: this, to: best, t: 3, line: makeLinkLine(TEAM_COLOR[this.team]) });
+  }
+  cast3() { // 星涌贯冲
+    const dir = this.isAI ? dirTo(this, player.pos) : camForward();
+    spawnProjectile(this, dir, 450, { speed: 26, life: 0.85, radius: 1.9, pierce: true, wide: true, color: 0xbb88ff });
+  }
+  // —— AI 技能 ——
+  aiCast(i, target) {
+    if (this.skillCds[i] > 0 || this.dead) return;
+    const sk = this.def.skills[i];
+    this.skillCds[i] = sk.cd;
+    if (i === 0) { // 碎萤斩
+      dealDamage(target, sk.dmg, this);
+      spawnRingFx(this.pos, TEAM_COLOR.enemy, 3);
+    } else if (i === 1) { // 荧爆弹
+      const dir = dirTo(this, target.pos);
+      spawnProjectile(this, dir, sk.dmg, { speed: 22, life: 0.9, radius: 1.5, aoe: 3.5, color: 0xffaa44 });
+    } else if (i === 2) { // 猎影牵：拉拽
+      dealDamage(target, sk.dmg, this);
+      const pull = this.pos.clone().sub(target.pos).setY(0).normalize().multiplyScalar(14);
+      target.kb.add(pull);
+      links.push({ from: this, to: target, t: 0.35, line: makeLinkLine(0xff6655), noDot: true });
+    } else if (i === 3) { // 荧潮降临：强化所有敌方流荧
+      for (const f of flows) if (f.team === 'enemy' && !f.dead) f.boostT = 12;
+      toast('敌方释放荧潮：流荧全体强化！');
+    }
+  }
+  update(dt) {
+    if (this.dead) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) this.respawn();
+      return;
+    }
+    // 资源
+    this.pulse = Math.min(100, this.pulse + 10 * (1 + (this.fx.pulseRegen || 0)) * dt);
+    if (this.overload > 0) { this.overload -= dt; if (this.overload <= 0) this.load = 0; }
+    else this.load = Math.max(0, this.load - 8 * dt);
+    for (let i = 0; i < 4; i++) this.skillCds[i] = Math.max(0, this.skillCds[i] - dt);
+    this.atkT = Math.max(0, this.atkT - dt);
+    this.sigilCd = Math.max(0, this.sigilCd - dt);
+    this.recallCd = Math.max(0, this.recallCd - dt);
+    this.slowT = Math.max(0, this.slowT - dt);
+    this.speedBoostT = Math.max(0, this.speedBoostT - dt);
+    // 基地回复 + 脱战回复
+    const homeD = this.pos.distanceTo(this.homePos);
+    if (homeD < 9) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.05 * dt);
+    else if (game.time - this.lastHurtT > 5) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.015 * dt);
+    // 撷取
+    if (this.harvesting > 0) {
+      if (!this.harvestNode || this.harvestNode.owner !== this.team) { this.harvesting = 0; }
+      else {
+        this.harvesting -= dt * (1 + (this.fx.harvest || 0));
+        if (this.harvesting <= 0) {
+          this.harvestNode.harvestCd = 8;
+          if (this.team === 'ally') {
+            game.energy += 30 + (this.fx.harvest ? 15 : 0);
+            game.res.ally = Math.min(1000, game.res.ally + 15);
+            toast('撷取星能成功：星能 +30，共振 +15');
+          } else {
+            game.res.enemy = Math.min(1000, game.res.enemy + 15);
+          }
+        }
+      }
+    }
+    // 归脉跃迁
+    if (this.channeling > 0) {
+      this.channeling -= dt;
+      if (this.channeling <= 0) {
+        this.pos.copy(this.homePos);
+        this.vel.set(0, 0, 0); this.kb.set(0, 0, 0);
+        spawnRingFx(this.pos, TEAM_COLOR[this.team], 3);
+        if (!this.isAI) toast('归脉跃迁完成');
+      }
+    }
+  }
+  applyPhysics(dt, moveX, moveZ) {
+    const sp = this.speed;
+    let targetVx = moveX * sp, targetVz = moveZ * sp;
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      targetVx = this.dashDir.x * 46; targetVz = this.dashDir.z * 46;
+    }
+    // 加减速平滑：加速快、减速稍慢，手感不生硬
+    const accel = this.grounded ? 12 : 4;
+    this.vel.x += (targetVx - this.vel.x) * Math.min(1, accel * dt);
+    this.vel.z += (targetVz - this.vel.z) * Math.min(1, accel * dt);
+    this.pos.x += (this.vel.x + this.kb.x) * dt;
+    this.pos.z += (this.vel.z + this.kb.z) * dt;
+    this.kb.multiplyScalar(Math.max(0, 1 - 5 * dt));
+    this.vel.y -= G * dt;
+    this.pos.y += this.vel.y * dt;
+    let g = groundAt(this.pos.x, this.pos.z, this.pos.y + 0.65);
+    // 边缘容差：平台/桥边缘外扩 0.9m 内仍吸附在当前高度，避免一步踩空
+    if (this.grounded && g < -100) {
+      const nearEdge = groundAt(this.pos.x, this.pos.z, this.pos.y + 3);
+      if (nearEdge > -100 && Math.abs(nearEdge - this.pos.y) < 1.5) g = this.pos.y;
+    }
+    if (this.pos.y <= g) {
+      if (!this.grounded && this.fx.jump && this.vel.y < -6) this.speedBoostT = 2;
+      this.pos.y = g; this.vel.y = 0; this.grounded = true;
+    } else this.grounded = false;
+    if (this.pos.y < -20) { // 坠入虚空
+      this.pos.copy(this.homePos);
+      this.vel.set(0, 0, 0); this.kb.set(0, 0, 0);
+      this.takeDamage(this.maxHp * 0.1, null);
+      if (!this.isAI) toast('坠入虚空！被拉回星枢并受伤');
+    }
+    if (moveX || moveZ) this.mesh.rotation.y = Math.atan2(moveX, moveZ);
+    setHpBar(this.hpBar, this.hp / this.maxHp);
+  }
+  jump() {
+    if (this.grounded && !this.dead) {
+      this.vel.y = JUMP_V * (1 + (this.fx.jump || 0));
+      this.grounded = false;
+    }
+  }
+}
+
+function dirTo(from, toPos) {
+  return new THREE.Vector3(toPos.x - from.pos.x, 0, toPos.z - from.pos.z).normalize();
+}
+
+// ==================== 流荧 ====================
+const flows = [];
+class Flow {
+  constructor(team, lane, wpIdx) {
+    this.team = team; this.lane = lane;
+    this.hp = 120; this.maxHp = 120; this.dead = false;
+    this.atkT = 0; this.boostT = 0; this.kb = new THREE.Vector3();
+    const wps = WAYPOINTS[lane];
+    this.wpIdx = team === 'ally' ? wpIdx : wps.length - 1 - wpIdx;
+    const wp = wps[this.wpIdx];
+    const color = TEAM_COLOR[team];
+    this.mesh = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), new THREE.MeshBasicMaterial({ color }));
+    core.position.y = 0.35;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false }));
+    glow.scale.set(1.3, 1.3, 1); glow.position.y = 0.35;
+    this.mesh.add(core, glow);
+    this.hpBar = makeHpBar(0.9, color);
+    this.hpBar.position.y = 1.0;
+    this.mesh.add(this.hpBar);
+    this.pos = this.mesh.position;
+    this.pos.set(wp[0], wp[1], wp[2]);
+    scene.add(this.mesh);
+    flows.push(this);
+  }
+  update(dt) {
+    if (this.dead) return;
+    this.atkT = Math.max(0, this.atkT - dt);
+    this.boostT = Math.max(0, this.boostT - dt);
+    // 寻找敌人
+    let target = null, bd = 5;
+    for (const f of flows) {
+      if (f.dead || f.team === this.team) continue;
+      const d = f.pos.distanceTo(this.pos);
+      if (d < bd) { bd = d; target = f; }
+    }
+    for (const h of heroes) {
+      if (h.dead || h.team === this.team) continue;
+      const d = h.pos.distanceTo(this.pos);
+      if (d < bd) { bd = d; target = h; }
+    }
+    let speed = 4.5;
+    if (this.boostT > 0) speed *= 1.5;
+    const laneSt = game.lanes[this.lane];
+    if (laneSt.surge > 0 && ((this.team === 'ally' && laneSt.balance >= 80) || (this.team === 'enemy' && laneSt.balance <= 20))) speed *= 1.4;
+    if (target && bd < 1.6) {
+      if (this.atkT <= 0) {
+        this.atkT = 0.8;
+        dealDamage(target, target.def ? 12 : 24, this);
+      }
+      return;
+    }
+    if (target) {
+      const d = dirTo(this, target.pos);
+      this.pos.x += (d.x * speed + this.kb.x) * dt;
+      this.pos.z += (d.z * speed + this.kb.z) * dt;
+    } else {
+      const wps = WAYPOINTS[this.lane];
+      const dir = this.team === 'ally' ? 1 : -1;
+      const nextIdx = this.wpIdx + dir;
+      if (nextIdx < 0 || nextIdx >= wps.length) {
+        // 到达敌方基地：攻击核心
+        const core = cores[this.team === 'ally' ? 'enemy' : 'ally'];
+        const d = dirTo(this, core.pos);
+        const dist = Math.hypot(core.pos.x - this.pos.x, core.pos.z - this.pos.z);
+        if (dist < 3.2) {
+          if (this.atkT <= 0) { this.atkT = 0.8; damageCore(core, 24); }
+        } else {
+          this.pos.x += (d.x * speed + this.kb.x) * dt;
+          this.pos.z += (d.z * speed + this.kb.z) * dt;
+        }
+      } else {
+        const wp = wps[nextIdx];
+        const dx = wp[0] - this.pos.x, dz = wp[2] - this.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 1.4) this.wpIdx = nextIdx;
+        else {
+          this.pos.x += (dx / dist * speed + this.kb.x) * dt;
+          this.pos.z += (dz / dist * speed + this.kb.z) * dt;
+        }
+      }
+    }
+    this.kb.multiplyScalar(Math.max(0, 1 - 5 * dt));
+    const g = groundAt(this.pos.x, this.pos.z, this.pos.y + 2);
+    if (g > -Infinity) this.pos.y += (g - this.pos.y) * Math.min(1, 10 * dt);
+    if (this.mesh.children[0].material.color) {
+      const s = this.boostT > 0 ? 1.35 : 1;
+      this.mesh.children[0].scale.set(s, s, s);
+    }
+    setHpBar(this.hpBar, this.hp / this.maxHp);
+  }
+  takeDamage(dmg, from) {
+    if (this.dead) return;
+    this.hp -= dmg;
+    if (this.hp <= 0) {
+      this.dead = true;
+      scene.remove(this.mesh);
+      if (from && from === player) {
+        const lane = this.lane;
+        if (player.fx.balancePush) game.lanes[lane].balance = Math.min(100, game.lanes[lane].balance + player.fx.balancePush);
+      }
+    }
+  }
+}
+function spawnFlow(team, lane, wpIdx = 0) {
+  if (flows.filter(f => !f.dead).length > 60) return;
+  flows.push(new Flow(team, lane, wpIdx));
+}
+function damageCore(core, dmg) {
+  core.hp -= dmg;
+  core.mesh.material.emissiveIntensity = 2.2;
+  setTimeout(() => core.mesh.material.emissiveIntensity = 1.1, 100);
+  if (core.hp <= 0) endGame(core.team === 'enemy' ? 'ally' : 'enemy', 'core');
+}
+
+// ==================== 弹道 ====================
+const projectiles = [];
+function spawnProjectile(owner, dir, dmg, opts = {}) {
+  const color = opts.color || TEAM_COLOR[owner.team];
+  const size = opts.wide ? 0.55 : 0.2;
+  const mesh = new THREE.Mesh(
+    opts.wide ? new THREE.BoxGeometry(3.2, 1.4, 0.8) : new THREE.SphereGeometry(size, 8, 8),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 })
+  );
+  mesh.position.copy(owner.pos); mesh.position.y += 1.2;
+  mesh.position.add(dir.clone().multiplyScalar(0.8));
+  if (opts.wide) mesh.rotation.y = Math.atan2(dir.x, dir.z);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false }));
+  glow.scale.set(opts.wide ? 4 : 1.1, opts.wide ? 2 : 1.1, 1);
+  mesh.add(glow);
+  scene.add(mesh);
+  projectiles.push({
+    mesh, dir: dir.clone(), dmg, team: owner.team, owner,
+    speed: opts.speed || 38, life: opts.life || 1.1,
+    radius: opts.radius || 0.8, pierce: !!opts.pierce, aoe: opts.aoe || 0,
+    isFlowDmgBonus: owner.fx ? (owner.fx.flowDmg || 0) : 0,
+    hitSet: new Set(),
+  });
+}
+function updateProjectiles(dt) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.life -= dt;
+    p.mesh.position.add(p.dir.clone().multiplyScalar(p.speed * dt));
+    let dead = p.life <= 0;
+    let hitSomething = false;
+    if (!dead) {
+      for (const h of heroes) {
+        if (h.dead || h.team === p.team || p.hitSet.has(h)) continue;
+        const c = h.pos.clone(); c.y += 1;
+        if (c.distanceTo(p.mesh.position) < p.radius + 0.75) {
+          let dmg = p.dmg * game.buff[p.team].dmg;
+          dealDamage(h, dmg, p.owner);
+          if (p.owner === player && player.fx.resOnHit && p.dmg >= 100) game.res.ally = Math.min(1000, game.res.ally + player.fx.resOnHit);
+          p.hitSet.add(h); hitSomething = true;
+        }
+      }
+      for (const f of flows) {
+        if (f.dead || f.team === p.team || p.hitSet.has(f)) continue;
+        const c = f.pos.clone(); c.y += 0.35;
+        if (c.distanceTo(p.mesh.position) < p.radius + 0.5) {
+          dealDamage(f, p.dmg * (1 + p.isFlowDmgBonus) * game.buff[p.team].dmg, p.owner);
+          p.hitSet.add(f); hitSomething = true;
+        }
+      }
+      for (const m of mobs) {
+        if (!m.alive || p.hitSet.has(m)) continue;
+        if (m.mesh.position.distanceTo(p.mesh.position) < p.radius + (m.kind === 'star' ? 1.7 : 1.1)) {
+          m.takeDamage(p.dmg * (1 + p.isFlowDmgBonus), p.owner);
+          p.hitSet.add(m); hitSomething = true;
+        }
+      }
+      const enemyCore = cores[p.team === 'ally' ? 'enemy' : 'ally'];
+      if (!p.hitSet.has(enemyCore) && enemyCore.pos.distanceTo(p.mesh.position) < p.radius + 2.4) {
+        damageCore(enemyCore, p.dmg * 0.6);
+        p.hitSet.add(enemyCore); hitSomething = true;
+      }
+    }
+    if (hitSomething && p.aoe) {
+      spawnRingFx(p.mesh.position, 0xffaa44, p.aoe);
+      for (const h of heroes) {
+        if (h.dead || h.team === p.team || p.hitSet.has(h)) continue;
+        if (h.pos.distanceTo(p.mesh.position) < p.aoe) dealDamage(h, p.dmg * 0.6, p.owner);
+      }
+    }
+    if (hitSomething && !p.pierce) dead = true;
+    if (dead) {
+      scene.remove(p.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
+}
+
+// ==================== 锁链 ====================
+const links = [];
+function makeLinkLine(color) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+  scene.add(line);
+  return line;
+}
+function updateLinks(dt) {
+  for (let i = links.length - 1; i >= 0; i--) {
+    const l = links[i];
+    l.t -= dt;
+    const valid = !l.from.dead && !l.to.dead && l.from.pos.distanceTo(l.to.pos) < 18;
+    if (l.t <= 0 || !valid) {
+      scene.remove(l.line);
+      links.splice(i, 1);
+      continue;
+    }
+    if (!l.noDot) {
+      dealDamage(l.to, 80 * dt, l.from);
+      l.to.slow = 0.4; l.to.slowT = 0.2;
+    }
+    const posAttr = l.line.geometry.attributes.position;
+    posAttr.setXYZ(0, l.from.pos.x, l.from.pos.y + 1.3, l.from.pos.z);
+    posAttr.setXYZ(1, l.to.pos.x, l.to.pos.y + 1.3, l.to.pos.z);
+    posAttr.needsUpdate = true;
+  }
+}
+
+// ==================== 特效 ====================
+const fxRings = [];
+function spawnRingFx(pos, color, maxR) {
+  const mesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.set(pos.x, pos.y + 0.3, pos.z);
+  scene.add(mesh);
+  fxRings.push({ mesh, t: 0, dur: 0.5, maxR });
+}
+function updateFx(dt) {
+  for (let i = fxRings.length - 1; i >= 0; i--) {
+    const f = fxRings[i];
+    f.t += dt;
+    const k = f.t / f.dur;
+    if (k >= 1) { scene.remove(f.mesh); fxRings.splice(i, 1); continue; }
+    const s = 1 + (f.maxR - 1) * k;
+    f.mesh.scale.set(s, s, s);
+    f.mesh.material.opacity = 0.9 * (1 - k);
+  }
+}
+
+// ==================== 伤害 ====================
+function dealDamage(target, dmg, from) {
+  if (!target || target.dead) return;
+  if (typeof target.takeDamage === 'function') target.takeDamage(dmg, from);
+}
+
+// ==================== 玩家 / AI ====================
+const player = new Hero(HERO_PLAYER, 'ally', false);
+const aiHero = new Hero(HERO_AI, 'enemy', true);
+
+for (const p of PLATFORMS) if (p.node) nodes.push(new GameNode(p));
+
+// 基地定期产流荧
+let baseSpawnT = 4;
+
+// ==================== 输入 ====================
+const keys = {};
+let camYaw = Math.PI / 2 + 0.4, camPitch = 0.5, camDist = 11;
+let camSmooth = { yaw: camYaw, pitch: camPitch, dist: camDist, x: PLATFORMS[0].x, y: PLATFORMS[0].y, z: PLATFORMS[0].z + 2 };
+let attacking = false;
+const moveVel = { x: 0, z: 0 };
+
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (game.state !== 'playing' || game.paused) return;
+  if (k === ' ') { player.jump(); e.preventDefault(); }
+  if (k === 'q') player.tryCast(0);
+  if (k === 'e') player.tryCast(2);
+  if (k === 'r') player.tryCast(3);
+  if (k === 'shift') player.tryCast(1);
+  if (k === 'f') castSigil();
+  if (k === 'g') startHarvest();
+  if (k === 't') startRecall();
+  if (k === 'b') toggleRunePanel(true);
+  if (k === 'c') { // C 键循环切换镜头距离/俯仰档位
+    camDist = camDist < 9 ? 8 : camDist < 13 ? 12.5 : 9;
+    camPitch = camPitch < 0.4 ? 0.35 : camPitch < 0.7 ? 0.6 : 0.4;
+    toast(`镜头档位：距离 ${camDist.toFixed(1)} · 俯仰 ${(camPitch*57.3).toFixed(0)}°`);
+  }
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== canvas) return;
+  camYaw -= e.movementX * 0.0022;
+  camPitch += e.movementY * 0.0018;
+  camPitch = Math.max(0.1, Math.min(1.25, camPitch));
+});
+document.addEventListener('mousedown', e => {
+  if (document.pointerLockElement !== canvas) return;
+  if (e.button === 0) attacking = true;
+  if (e.button === 2 && game.state === 'playing' && !game.paused) player.tryCast(1);
+});
+document.addEventListener('mouseup', e => { if (e.button === 0) attacking = false; });
+document.addEventListener('wheel', e => { camDist = Math.max(7, Math.min(18, camDist + e.deltaY * 0.006)); });
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== canvas && game.state === 'playing' && !runePanelOpen && game.state !== 'over') {
+    game.paused = true;
+    document.getElementById('pauseHint').classList.add('show');
+  }
+});
+document.getElementById('pauseHint').addEventListener('click', () => {
+  document.getElementById('pauseHint').classList.remove('show');
+  game.paused = false;
+  canvas.requestPointerLock();
+});
+
+function camForward() {
+  return new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+}
+function castSigil() {
+  if (player.sigilCd > 0 || player.dead) return;
+  const rangeMult = 1 + (player.fx.sigilRange || 0);
+  const cdReduce = player.fx.sigilCd || 0;
+  let dx = 0, dz = 0;
+  if (keys['w']) dz -= 1; if (keys['s']) dz += 1;
+  if (keys['a']) dx -= 1; if (keys['d']) dx += 1;
+  let dir;
+  if (dx || dz) {
+    const f = camForward();
+    const r = new THREE.Vector3(-f.z, 0, f.x);
+    dir = f.multiplyScalar(-dz).add(r.multiplyScalar(dx)).normalize();
+  } else dir = camForward();
+  for (let d = 8 * rangeMult; d >= 3; d -= 1) {
+    const nx = player.pos.x + dir.x * d, nz = player.pos.z + dir.z * d;
+    const g = groundAt(nx, nz, player.pos.y + 3);
+    if (g > -Infinity) {
+      spawnRingFx(player.pos, 0x88ddff, 2);
+      player.pos.set(nx, g + 0.05, nz);
+      player.vel.y = 0;
+      spawnRingFx(player.pos, 0x88ddff, 2);
+      player.sigilCd = Math.max(10, 45 - cdReduce);
+      return;
+    }
+  }
+  toast('隙跃落点无效');
+}
+function startHarvest() {
+  if (player.dead || player.harvesting > 0) return;
+  for (const n of nodes) {
+    const dx = player.pos.x - n.plat.x, dz = player.pos.z - n.plat.z;
+    if (dx*dx + dz*dz < 4.5*4.5 && Math.abs(player.pos.y - n.plat.y) < 2.5) {
+      if (n.owner !== 'ally') { toast('需先占领该节点'); return; }
+      if (game.lanes[n.lane].balance <= 50) { toast('该路衡值需 > 50 才能撷取'); return; }
+      if (n.harvestCd > 0) { toast('该节点星能尚未恢复'); return; }
+      player.harvesting = 2.5; player.harvestNode = n;
+      return;
+    }
+  }
+  toast('需站在已占领的脉节点上');
+}
+function startRecall() {
+  if (player.dead || player.channeling > 0) return;
+  if (player.recallCd > 0) { toast('归脉跃迁冷却中'); return; }
+  player.channeling = 5;
+  player.recallCd = 90;
+  toast('归脉跃迁引导中…不要受伤');
+}
+
+// ==================== AI ====================
+function aiThink(dt) {
+  const ai = aiHero;
+  if (ai.dead) return;
+  ai.aiThinkT -= dt;
+  if (ai.aiThinkT <= 0) {
+    ai.aiThinkT = 0.4;
+    const hpPct = ai.hp / ai.maxHp;
+    const pd = ai.pos.distanceTo(player.pos);
+    if (hpPct < 0.32) ai.aiMode = 'retreat';
+    else if (pd < 11 && !player.dead) ai.aiMode = 'fight';
+    else {
+      ai.aiMode = 'push';
+      // 选择目标 lane：优先有非敌方节点的 lane
+      const topTarget = nodes.filter(n => n.lane === 'top' && n.owner !== 'enemy').length;
+      const botTarget = nodes.filter(n => n.lane === 'bot' && n.owner !== 'enemy').length;
+      ai.aiLane = topTarget > 0 ? 'top' : botTarget > 0 ? 'bot' : 'top';
+      if (topTarget === 0 && botTarget === 0) ai.aiMode = 'siege';
+    }
+  }
+  let mx = 0, mz = 0;
+  if (ai.aiMode === 'fight') {
+    const pd = ai.pos.distanceTo(player.pos);
+    const d = dirTo(ai, player.pos);
+    if (pd > 6.5) { mx = d.x; mz = d.z; }
+    else if (pd < 4) { mx = -d.x; mz = -d.z; }
+    else { mx = -d.z * ai.aiStrafe; mz = d.x * ai.aiStrafe; }
+    if (Math.random() < dt * 0.5) ai.aiStrafe *= -1;
+    ai.mesh.rotation.y = Math.atan2(d.x, d.z);
+    // 技能
+    if (pd < 3.5) ai.aiCast(0, player);
+    else if (pd < 10) ai.aiCast(1, player);
+    if (pd > 6 && pd < 12) ai.aiCast(2, player);
+    if (ai.hp / ai.maxHp < 0.5) ai.aiCast(3, player);
+    if (ai.atkT <= 0 && pd < 12) {
+      ai.atkT = ai.def.atkCd;
+      spawnProjectile(ai, dirTo(ai, player.pos), ai.def.atkDmg, { speed: 30, life: 0.6, radius: 0.7 });
+    }
+  } else {
+    let dest;
+    if (ai.aiMode === 'retreat') dest = [ai.homePos.x, ai.homePos.y, ai.homePos.z];
+    else if (ai.aiMode === 'siege') dest = [PLATFORMS[0].x, 0, PLATFORMS[0].z];
+    else {
+      const targets = nodes.filter(n => n.lane === ai.aiLane && n.owner !== 'enemy');
+      if (targets.length) {
+        targets.sort((a, b) => ai.pos.distanceTo(a.crystal.position) - ai.pos.distanceTo(b.crystal.position));
+        dest = [targets[0].plat.x, targets[0].plat.y, targets[0].plat.z];
+      } else dest = [PLATFORMS[0].x, 0, PLATFORMS[0].z];
+    }
+    // 沿路寻路
+    const wps = WAYPOINTS[ai.aiLane];
+    let ni = 0, nd = Infinity;
+    for (let i = 0; i < wps.length; i++) {
+      const d = Math.hypot(wps[i][0] - ai.pos.x, wps[i][2] - ai.pos.z);
+      if (d < nd) { nd = d; ni = i; }
+    }
+    // retreat/siege 向 ally 基地方向 = wp 索引减小
+    const goingHome = ai.aiMode === 'retreat' || ai.aiMode === 'siege';
+    let targetWp;
+    if (goingHome) {
+      targetWp = ni > 0 && nd < 2 ? wps[ni - 1] : wps[ni];
+      if (ai.aiMode === 'retreat' && nd < 2 && ni === 0) targetWp = [ai.homePos.x, 0, ai.homePos.z];
+    } else {
+      if (nd < 2 && ni < wps.length - 1) targetWp = wps[ni + 1];
+      else targetWp = wps[ni];
+      // 若目标节点就在附近，直接走向节点
+      const dd = Math.hypot(dest[0] - ai.pos.x, dest[2] - ai.pos.z);
+      if (dd < 8) targetWp = dest;
+    }
+    const dx = targetWp[0] - ai.pos.x, dz = targetWp[2] - ai.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.8) { mx = dx / dist; mz = dz / dist; }
+    // 攻击路过的玩家流荧
+    if (ai.atkT <= 0) {
+      let tgt = null, bd = 9;
+      for (const f of flows) {
+        if (f.dead || f.team !== 'ally') continue;
+        const d = f.pos.distanceTo(ai.pos);
+        if (d < bd) { bd = d; tgt = f; }
+      }
+      if (tgt) { ai.atkT = ai.def.atkCd; spawnProjectile(ai, dirTo(ai, tgt.pos), ai.def.atkDmg, { speed: 30, life: 0.5, radius: 0.7 }); }
+    }
+  }
+  ai.applyPhysics(dt, mx, mz);
+}
+
+// ==================== 星纹 ====================
+function runeFx() {
+  const fx = {};
+  for (const id of game.equipped) {
+    const r = RUNES.find(r => r.id === id);
+    if (!r) continue;
+    for (const k in r.fx) fx[k] = (fx[k] || 0) + r.fx[k];
+  }
+  return fx;
+}
+let runePanelOpen = false;
+function toggleRunePanel(open) {
+  runePanelOpen = open;
+  document.getElementById('runePanel').classList.toggle('show', open);
+  if (open) { renderRunePanel(); document.exitPointerLock(); }
+  else canvas.requestPointerLock();
+}
+function renderRunePanel() {
+  const grid = document.getElementById('runeGrid');
+  grid.innerHTML = '';
+  for (const r of RUNES.filter(r => r.tier === game.runeTab)) {
+    const card = document.createElement('div');
+    card.className = 'rune-card' + (game.equipped.includes(r.id) ? ' equipped' : '');
+    card.innerHTML = `<div class="rn">${r.name}</div><div class="rt">${r.desc}</div>`;
+    card.onclick = () => {
+      const idx = game.equipped.indexOf(r.id);
+      if (idx >= 0) game.equipped.splice(idx, 1);
+      else {
+        const count = game.equipped.filter(id => RUNES.find(x => x.id === id).tier === r.tier).length;
+        if (count >= RUNE_CAP[r.tier]) { toast(`${r.tier === 'base' ? '基础' : r.tier === 'deriv' ? '衍生' : '共振'}星纹槽已满`); return; }
+        game.equipped.push(r.id);
+      }
+      applyRuneHp();
+      renderRunePanel();
+    };
+    grid.appendChild(card);
+  }
+  const slots = document.getElementById('equippedSlots');
+  slots.innerHTML = '';
+  const all = game.equipped.map(id => RUNES.find(r => r.id === id));
+  const total = RUNE_CAP.base + RUNE_CAP.deriv + RUNE_CAP.reson;
+  for (let i = 0; i < total; i++) {
+    const s = document.createElement('div');
+    s.className = 'slot' + (all[i] ? ' filled' : '');
+    s.textContent = all[i] ? all[i].name : ['基础', '基础', '基础', '衍生', '衍生', '共振'][i];
+    slots.appendChild(s);
+  }
+}
+function applyRuneHp() {
+  const newMax = player.baseMaxHp + (runeFx().hp || 0);
+  if (newMax !== player.maxHp) {
+    const pct = player.hp / player.maxHp;
+    player.maxHp = newMax;
+    player.hp = Math.min(newMax, Math.max(player.hp, newMax * pct));
+  }
+}
+document.querySelectorAll('.rune-tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.rune-tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    game.runeTab = t.dataset.tier;
+    renderRunePanel();
+  };
+});
+document.getElementById('runeClose').onclick = () => toggleRunePanel(false);
+
+// ==================== HUD ====================
+function setW(id, v) { const el = document.getElementById(id); if (el) el.style.width = v + '%'; }
+function setT(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+let toastT = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), 2400);
+}
+const skillEls = [document.getElementById('s1'), document.getElementById('s2'), document.getElementById('s3'), document.getElementById('s4')];
+HERO_PLAYER.skills.forEach((sk, i) => {
+  const btn = skillEls[i];
+  if (!btn) return;
+  btn.insertAdjacentHTML('beforeend', `<span style="font-size:24px">${sk.icon}</span>`);
+  btn.querySelector('.desc').textContent = `${sk.name}｜冷却${sk.cd}s 脉息${sk.pulse} 负荷${sk.load}：${sk.desc}`;
+});
+function updateHUD() {
+  if (game.state !== 'playing' && game.state !== 'over') return;
+  setW('resAlly', game.res.ally / 10);
+  setW('resEnemy', game.res.enemy / 10);
+  const mm = String((game.time / 60) | 0).padStart(2, '0'), ss = String((game.time % 60) | 0).padStart(2, '0');
+  setT('clock', `${mm}:${ss}`);
+  setT('tide', '潮汐：' + (game.tide === 'rise' ? '涨潮（移速提升）' : game.tide === 'ebb' ? '退潮（冷却缩短）' : '平衡'));
+  setW('hpFill', player.hp / player.maxHp * 100);
+  setT('hpText', `${Math.ceil(player.hp)}/${player.maxHp}`);
+  setW('pulseFill', player.pulse);
+  setT('pulseText', `脉息 ${Math.floor(player.pulse)}/100`);
+  setW('loadFill', player.load);
+  setT('loadText', player.overload > 0 ? `过载 ${player.overload.toFixed(1)}s` : `负荷 ${Math.floor(player.load)}/100`);
+  setT('posInfo', player.dead ? `星魂归序 ${player.respawnT.toFixed(1)}s` : `星能: ${game.energy}`);
+  setT('bal1', Math.round(game.lanes.top.balance));
+  setT('bal2', Math.round(game.lanes.bot.balance));
+  setT('nodeCount', nodes.filter(n => n.owner === 'ally').length + '/6');
+  setT('killsVal', game.playerKills);
+  setT('energyVal', game.energy);
+  for (let i = 0; i < 4; i++) {
+    const btn = skillEls[i];
+    if (!btn) continue;
+    let cdEl = btn.querySelector('.cd');
+    if (!cdEl) { cdEl = document.createElement('div'); cdEl.className = 'cd'; btn.appendChild(cdEl); }
+    const cd = player.skillCds[i];
+    cdEl.style.display = cd > 0 ? 'block' : 'none';
+    if (cd > 0) cdEl.textContent = cd.toFixed(1);
+    btn.classList.toggle('ready', cd <= 0 && player.pulse >= HERO_PLAYER.skills[i].pulse);
+  }
+  const sig = document.getElementById('sigil');
+  if (sig) {
+    let cdEl = sig.querySelector('.cd');
+    if (!cdEl) { cdEl = document.createElement('div'); cdEl.className = 'cd'; sig.appendChild(cdEl); }
+    cdEl.style.display = player.sigilCd > 0 ? 'block' : 'none';
+    if (player.sigilCd > 0) cdEl.textContent = player.sigilCd.toFixed(0);
+  }
+  // 交互提示
+  const tip = document.getElementById('interactTip');
+  if (player.harvesting > 0) {
+    tip.style.display = 'block';
+    setT('interactText', '撷取星能中…');
+    setW('interactBar', (1 - player.harvesting / 2.5) * 100);
+  } else if (player.channeling > 0) {
+    tip.style.display = 'block';
+    setT('interactText', '归脉跃迁引导中…');
+    setW('interactBar', (1 - player.channeling / 5) * 100);
+  } else {
+    let nearNode = null;
+    for (const n of nodes) {
+      const dx = player.pos.x - n.plat.x, dz = player.pos.z - n.plat.z;
+      if (dx*dx + dz*dz < 4.5*4.5 && Math.abs(player.pos.y - n.plat.y) < 2.5) { nearNode = n; break; }
+    }
+    if (nearNode && nearNode.owner !== 'ally' && nearNode.capTeam === 'ally') {
+      tip.style.display = 'block';
+      setT('interactText', '占领脉节点中…');
+      setW('interactBar', nearNode.progress);
+    } else if (nearNode && nearNode.owner === 'ally' && nearNode.harvestCd <= 0 && game.lanes[nearNode.lane].balance > 50) {
+      tip.style.display = 'block';
+      setT('interactText', '按 G 撷取星能');
+      setW('interactBar', 0);
+    } else if (nearNode && nearNode.owner !== 'ally') {
+      tip.style.display = 'block';
+      setT('interactText', '站立以占领脉节点');
+      setW('interactBar', nearNode.capTeam === 'ally' ? nearNode.progress : 0);
+    } else {
+      tip.style.display = 'none';
+    }
+  }
+}
+
+// ==================== 游戏流程 ====================
+function startGame() {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('crosshair').style.display = 'block';
+  game.state = 'playing';
+  if (!demoMode) canvas.requestPointerLock();
+  toast('占领脉节点，积累共振值！');
+}
+function endGame(winner, reason) {
+  if (game.state === 'over') return;
+  game.state = 'over';
+  document.exitPointerLock();
+  const res = document.getElementById('result');
+  res.classList.add('show');
+  res.classList.toggle('win', winner === 'ally');
+  res.classList.toggle('lose', winner !== 'ally');
+  setT('resultTitle', winner === 'ally' ? '胜 利' : '败 北');
+  const mm = String((game.time / 60) | 0).padStart(2, '0'), ss = String((game.time % 60) | 0).padStart(2, '0');
+  document.getElementById('resultStats').innerHTML =
+    `${reason === 'core' ? '星枢核心被摧毁' : '共振值达到峰值'}<br>` +
+    `对局时长 ${mm}:${ss} ｜ 击杀 ${game.playerKills} ｜ 星能 ${game.energy}<br>` +
+    `我方共振 ${Math.floor(game.res.ally)} ｜ 敌方共振 ${Math.floor(game.res.enemy)}`;
+}
+document.getElementById('btnStart').onclick = startGame;
+document.getElementById('btnHow').onclick = () => document.getElementById('howto').classList.toggle('show');
+
+// 演示模式：URL 带 ?demo=1 时自动开始并由 AI 操控玩家英雄
+let demoMode = false;
+let demoMove = { x: 0, z: 0 };
+function demoThink(dt) {
+  if (!demoMode || player.dead) return;
+  // 目标：走向最近的可占领节点
+  let target = null, bd = Infinity;
+  for (const n of nodes) {
+    if (n.owner === 'ally') continue;
+    const d = n.crystal.position.distanceTo(player.pos);
+    if (d < bd) { bd = d; target = n; }
+  }
+  if (target) {
+    const d = dirTo(player, target.crystal.position);
+    demoMove.x = d.x; demoMove.z = d.z;
+    if (bd < 3) {
+      // 在节点上 -> 试试技能
+      if (Math.random() < dt * 0.5) player.tryCast(0);
+      if (Math.random() < dt * 0.3) player.tryCast(2);
+      if (Math.random() < dt * 0.2) player.tryCast(3);
+      demoMove.x = 0; demoMove.z = 0;
+    }
+    // 路上遇到敌方英雄就放技能
+    const pd = player.pos.distanceTo(aiHero.pos);
+    if (pd < 10 && Math.random() < dt * 1.5) player.tryCast(1);
+    if (pd < 8 && Math.random() < dt * 1.2) player.tryCast(0);
+  } else {
+    // 全部占领 -> 推敌方基地
+    const d = dirTo(player, cores.enemy.pos);
+    demoMove.x = d.x; demoMove.z = d.z;
+  }
+}
+
+// ==================== 主循环 ====================
+let tideMsged = '';
+function update(dt) {
+  game.time += dt;
+  // 潮汐
+  game.tideT += dt;
+  const phase = game.tideT % 120;
+  game.tide = phase < 40 ? 'calm' : phase < 80 ? 'rise' : 'ebb';
+  if (game.tide !== tideMsged) {
+    tideMsged = game.tide;
+    if (game.tide === 'rise') toast('共振潮汐·涨潮：全体移速提升');
+    if (game.tide === 'ebb') toast('共振潮汐·退潮：技能冷却缩短');
+  }
+  // 队伍 buff
+  for (const t of ['ally', 'enemy']) {
+    if (game.buff[t].t > 0) { game.buff[t].t -= dt; if (game.buff[t].t <= 0) game.buff[t].dmg = 1; }
+  }
+  // 共振产出
+  const allyNodes = nodes.filter(n => n.owner === 'ally').length;
+  const enemyNodes = nodes.filter(n => n.owner === 'enemy').length;
+  game.res.ally = Math.min(1000, game.res.ally + allyNodes * 1.5 * dt);
+  game.res.enemy = Math.min(1000, game.res.enemy + enemyNodes * 1.5 * dt);
+  if (game.res.ally >= 1000) endGame('ally', 'res');
+  if (game.res.enemy >= 1000) endGame('enemy', 'res');
+  // 基地产流荧
+  baseSpawnT -= dt;
+  if (baseSpawnT <= 0) {
+    baseSpawnT = 15;
+    for (const lane of ['top', 'bot']) {
+      for (let i = 0; i < 2; i++) { spawnFlow('ally', lane, 0); spawnFlow('enemy', lane, 0); }
+    }
+  }
+  // 衡值
+  for (const lane of ['top', 'bot']) {
+    const st = game.lanes[lane];
+    st.surge = Math.max(0, st.surge - dt);
+    st.surgeCd = Math.max(0, st.surgeCd - dt);
+    st.balanceT = (st.balanceT || 0) + dt;
+    if (st.balanceT >= 2) {
+      st.balanceT = 0;
+      const a = flows.filter(f => !f.dead && f.team === 'ally' && f.lane === lane).length;
+      const e = flows.filter(f => !f.dead && f.team === 'enemy' && f.lane === lane).length;
+      st.balance = Math.max(0, Math.min(100, st.balance + Math.max(-6, Math.min(6, (a - e) * 3))));
+      if (st.balance >= 80 && st.surgeCd <= 0) { st.surge = 10; st.surgeCd = 40; toast('上路触发域溢！'.replace('上', lane === 'top' ? '上' : '下')); }
+      if (st.balance <= 20 && st.surgeCd <= 0) { st.surge = 10; st.surgeCd = 40; toast(lane === 'top' ? '敌方在上路触发域溢！' : '敌方在下路触发域溢！'); }
+    }
+  }
+  // 玩家输入移动
+  let mx = 0, mz = 0;
+  if (!player.dead && !runePanelOpen) {
+    let ix = 0, iz = 0;
+    if (keys['w']) iz -= 1; if (keys['s']) iz += 1;
+    if (keys['a']) ix -= 1; if (keys['d']) ix += 1;
+    if (demoMode) { ix = demoMove.x; iz = demoMove.z; demoThink(dt); }
+    if (ix || iz) {
+      const f = camForward();
+      const r = new THREE.Vector3(-f.z, 0, f.x);
+      const mv = f.multiplyScalar(-iz).add(r.multiplyScalar(ix)).normalize();
+      mx = mv.x; mz = mv.z;
+    }
+    if (attacking && player.atkT <= 0) {
+      player.atkT = player.def.atkCd;
+      spawnProjectile(player, camForward(), player.def.atkDmg * game.buff.ally.dmg, { speed: 38, life: 1.0, radius: 0.7 });
+    }
+  }
+  player.update(dt);
+  player.applyPhysics(dt, mx, mz);
+  aiHero.update(dt);
+  aiThink(dt);
+  for (const n of nodes) n.update(dt);
+  for (const m of mobs) m.update(dt);
+  for (const f of flows) f.update(dt);
+  // 清理死流荧
+  for (let i = flows.length - 1; i >= 0; i--) if (flows[i].dead) flows.splice(i, 1);
+  updateProjectiles(dt);
+  updateLinks(dt);
+  updateFx(dt);
+  // 核心旋转
+  for (const t of ['ally', 'enemy']) { cores[t].mesh.rotation.y += dt * 0.5; cores[t].halo.rotation.z += dt * 0.3; }
+  // 相机（平滑跟随，消除抖动）
+  const p = player.pos;
+  const lerpT = Math.min(1, dt * 10);
+  camSmooth.yaw += (camYaw - camSmooth.yaw) * lerpT;
+  camSmooth.pitch += (camPitch - camSmooth.pitch) * lerpT;
+  camSmooth.dist += (camDist - camSmooth.dist) * lerpT;
+  camSmooth.x += (p.x - camSmooth.x) * lerpT;
+  camSmooth.y += (p.y - camSmooth.y) * lerpT;
+  camSmooth.z += (p.z - camSmooth.z) * lerpT;
+  const ch = camSmooth.dist * Math.cos(camSmooth.pitch);
+  const camH = camSmooth.dist * Math.sin(camSmooth.pitch);
+  camera.position.set(camSmooth.x + Math.sin(camSmooth.yaw) * ch, camSmooth.y + 2.0 + camH, camSmooth.z + Math.cos(camSmooth.yaw) * ch);
+  const f = camForward();
+  camera.lookAt(camSmooth.x + f.x * 3.5, camSmooth.y + 1.6, camSmooth.z + f.z * 3.5);
+  // 尘埃缓动
+  dust.rotation.y += dt * 0.005;
+  updateHUD();
+}
+
+let last = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now();
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  if (game.state === 'playing' && !game.paused) update(dt);
+  if (game.state !== 'menu') renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// 演示模式：URL 带 ?demo=1 时自动开始对局
+if (location.search.includes('demo=1')) {
+  demoMode = true;
+  setTimeout(() => { try { startGame(); toast('观战演示模式：AI 正在自动操作') } catch(e) {} }, 400);
+}
+</script>
+</body>
+</html>

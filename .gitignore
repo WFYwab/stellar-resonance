@@ -1,0 +1,9 @@
+# Python
+venv/
+build/
+dist/
+__pycache__/
+*.pyc
+
+# Blender 临时产物
+*.blend1
