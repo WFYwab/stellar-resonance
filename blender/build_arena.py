@@ -78,7 +78,7 @@ def gp(gx, gy, gz):
 STONE = mat("A_Stone", (0.115, 0.175, 0.305), 0.55, 0.0, 0.5)
 DEEP = mat("A_Deep", (0.045, 0.075, 0.145), 0.35, 0.0, 0.7)
 RIM = mat("A_Rim", (0.30, 0.62, 1.00), 0.40, emit=1.35)
-RUNE = mat("A_Rune", (0.55, 0.88, 1.00), 0.20, emit=1.25)
+RUNE = mat("A_Rune", (0.55, 0.88, 1.00), 0.20, emit=0.9)
 RAIL = mat("A_Rail", (0.13, 0.21, 0.36), 0.50, 0.0, 0.45)
 WARM = mat("A_Warm", (1.00, 0.72, 0.35), 0.30, emit=1.9)
 
@@ -125,7 +125,7 @@ for p in PLATFORMS:
         a = math.radians(30 + k * 120)
         mid = r * 0.72
         rbox("PL_%s_rune%d" % (p['id'], k), p['x'] + math.sin(a) * mid, p['y'] + 0.07,
-             p['z'] + math.cos(a) * mid, 0.10, r * 0.42, 0.035, RUNE, yaw=a)
+             p["z"] + math.cos(a) * mid, 0.065, r * 0.42, 0.03, RUNE, yaw=a)
     # 星枢底座 / 星涡高台加装饰立柱
     if r >= 7:
         for k in range(6):
@@ -180,6 +180,61 @@ for i, d in enumerate(DECOR):
     cone_under("DC_%d_under" % i, gx, gy - 1.4, gz, r * 0.8, r * 1.8)
     ring("DC_%d_rim" % i, gx, gy + 0.04, gz, r * 0.9, 0.05, RIM)
 
+# ---------- 多层悬浮结构（纯视觉，不参与碰撞） ----------
+FAINT = mat("A_Faint", (0.20, 0.38, 0.70), 0.30, emit=0.5)
+HALO = mat("A_Halo", (0.42, 0.72, 1.00), 0.20, emit=0.95)
+
+
+def shard(name, gx, gy, gz, size, m=STONE, squash=1.0):
+    bpy.ops.mesh.primitive_ico_sphere_add(radius=size, subdivisions=1, location=gp(gx, gy, gz))
+    o = bpy.context.active_object
+    o.scale = (1.0, 1.0, squash)
+    return finish(o, name, m, False)
+
+
+def pillar(name, gx, gy, gz, h, m=RIM, w=0.055):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=gp(gx, gy, gz))
+    o = bpy.context.active_object
+    o.scale = (w, w, h)
+    return finish(o, name, m, False)
+
+
+for p in PLATFORMS:
+    r = p['r']
+    # 上方两层悬浮光环（抬离镜头视线高度，越高越收束）
+    ring("ML_%s_up1" % p['id'], p['x'], p['y'] + r * 0.44, p['z'], r * 0.55, 0.026, FAINT)
+    ring("ML_%s_up2" % p['id'], p['x'], p['y'] + r * 0.78, p['z'], r * 0.34, 0.022, HALO)
+    # 环绕悬浮碎晶
+    for k in range(4):
+        a = math.radians(k * 90 + 45)
+        shard("ML_%s_shard%d" % (p['id'], k),
+              p['x'] + math.sin(a) * r * 0.86, p['y'] + r * 0.18 + (0.5 if k % 2 else 0.0),
+              p['z'] + math.cos(a) * r * 0.86, 0.30, STONE, squash=1.35)
+    # 下方层级：表现悬空厚度
+    ring("ML_%s_dn1" % p['id'], p['x'], p['y'] - r * 0.62, p['z'], r * 0.50, 0.030, FAINT)
+    ring("ML_%s_dn2" % p['id'], p['x'], p['y'] - r * 0.98, p['z'], r * 0.28, 0.024, FAINT)
+
+# 星涡：多层悬浮冠冕
+for k, (dy, rr, minor, mt) in enumerate([(2.4, 5.6, 0.07, RUNE), (4.6, 4.3, 0.055, FAINT),
+                                         (6.6, 3.1, 0.045, HALO), (8.2, 2.0, 0.038, RUNE)]):
+    ring("VX_tier%d" % k, 0, 8 + dy, 0, rr, minor, mt)
+for k in range(6):
+    a = math.radians(k * 60)
+    pillar("VX_pillar%d" % k, math.sin(a) * 4.9, 8 + 3.4, math.cos(a) * 4.9, 6.6, RIM, 0.05)
+    shard("VX_shard%d" % k, math.sin(a + 0.5) * 6.4, 8 + 2.0 + (k % 3) * 1.1,
+          math.cos(a + 0.5) * 6.4, 0.34, STONE, squash=1.4)
+
+# 虚空中的悬浮岩块（强化纵深层次）
+VOID = [
+    (-16, 1.5, -8, 1.5), (-10, -3.0, -34, 2.2), (12, 2.2, -38, 1.8), (18, -4.5, -6, 2.6),
+    (-20, 3.4, 34, 1.9), (8, -5.0, 36, 2.4), (24, 1.2, 4, 1.6), (-8, -6.5, 8, 2.8),
+    (0, 12.5, -14, 1.4), (0, 13.5, 14, 1.3), (-42, -8.0, 6, 2.0), (44, -7.5, -6, 2.1),
+    (-55, 4.0, -30, 1.7), (56, 4.5, 30, 1.9),
+]
+for i, (gx, gy, gz, s) in enumerate(VOID):
+    shard("VD_%d_rock" % i, gx, gy, gz, s, STONE, squash=1.5)
+    ring("VD_%d_ring" % i, gx, gy + s * 0.35, gz, s * 0.85, 0.03, FAINT)
+
 # ---------- 导出 ----------
 parts = []
 for ob in bpy.context.scene.objects:
@@ -215,4 +270,5 @@ print("ARENA_JSON_OK parts=", len(parts), "tris=", sum(len(p["i"]) // 3 for p in
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "arena.glb"), export_format='GLB', use_selection=False)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "arena.blend"))
 print("ARENA_ASSETS_OK")
+
 
