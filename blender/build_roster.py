@@ -182,10 +182,46 @@ def weapon_gauntlet(tag, c, o):
              rot=(math.radians(90), 0, 0), m=c['glow'], v=6, s=False)
 
 
+def weapon_cannon(tag, c, o):
+    """肩扛重炮：后方弹鼓 + 长炮管 + 发光炮口"""
+    cube("%s_CN_Grip" % tag, (0.14, 0.42, 0.11), (0.50, 0.16 + o, 1.20), m=c['dark'])
+    cone("%s_CN_Barrel" % tag, 0.125, 0.105, 0.86, (0.50, 0.58 + o, 1.26),
+         rot=(math.radians(-90), 0, 0), m=c['plate'], v=16)
+    cone("%s_CN_Muzzle" % tag, 0.155, 0.135, 0.12, (0.50, 1.00 + o, 1.26),
+         rot=(math.radians(-90), 0, 0), m=c['dark'], v=16, s=False)
+    torus("%s_CN_MuzzleRing" % tag, 0.160, 0.030, (0.50, 1.06 + o, 1.26),
+          rot=(math.radians(90), 0, 0), m=c['glow'])
+    torus("%s_CN_Band" % tag, 0.150, 0.028, (0.50, 0.86 + o, 1.26),
+          rot=(math.radians(90), 0, 0), m=c['glow'])
+    cone("%s_CN_Drum" % tag, 0.155, 0.155, 0.22, (0.50, 0.04 + o, 1.04), m=c['dark'], v=14)
+    cube("%s_CN_Stock" % tag, (0.13, 0.22, 0.15), (0.50, -0.14 + o, 1.24), m=c['dark'])
+    ico("%s_CN_Core" % tag, 0.065, (0.50, 0.16 + o, 1.44), sub=1, m=c['glow'])
+
+
+def hair_twintail(tag, c, o):
+    """双马尾 + 发顶"""
+    m = c.get('hair') or c['cloth']
+    ico("%s_HairCap" % tag, 0.195, (0, -0.02 + o, 2.00), sub=2, m=m)
+    for sx in (-1, 1):
+        ico("%s_HairTie_%d" % (tag, sx), 0.075, (0.22 * sx, -0.04 + o, 2.03), sub=1, m=c['glow'])
+        cone("%s_Tail1_%d" % (tag, sx), 0.115, 0.075, 0.52, (0.28 * sx, -0.16 + o, 1.80),
+             rot=(math.radians(14), 0, math.radians(-12 * sx)), m=m, v=10)
+        cone("%s_Tail2_%d" % (tag, sx), 0.075, 0.012, 0.46, (0.33 * sx, -0.28 + o, 1.44),
+             rot=(math.radians(22), 0, math.radians(-16 * sx)), m=m, v=10)
+
+
+def skirt(tag, c, o, bulk=1.0):
+    cone("%s_Skirt" % tag, 0.24 * bulk, 0.40 * bulk, 0.34, (0, 0.01 + o, 0.95), m=c['cloth'], v=14)
+
+
+def goggles(tag, c, o):
+    cube("%s_Goggle" % tag, (0.26, 0.07, 0.07), (0, 0.16 + o, 2.06), m=c['glow'])
+
+
 WEAPONS = {
     'staff': weapon_staff, 'blades': weapon_blades, 'shield': weapon_shield,
     'bow': weapon_bow, 'hammer': weapon_hammer, 'daggers': weapon_daggers,
-    'chime': weapon_chime, 'gauntlet': weapon_gauntlet,
+    'chime': weapon_chime, 'gauntlet': weapon_gauntlet, 'cannon': weapon_cannon,
 }
 
 
@@ -222,6 +258,12 @@ ROSTER = [
     dict(tag='pz', name='磐枢·载岳', role='山岳载者',
          colors=dict(cloth=(0.26, 0.20, 0.13), plate=(0.46, 0.38, 0.26), glow=(1.00, 0.80, 0.35), dark=(0.09, 0.07, 0.05)),
          weapon='gauntlet', head='stone', bulk=1.42, leg=0.90),
+
+    # 致敬造型：火炮大小姐（双马尾 + 粉白配色 + 肩扛重炮）
+    dict(tag='ssx', name='火炮·孙尚香（致敬版）', role='重炮射手',
+         colors=dict(cloth=(0.88, 0.42, 0.58), plate=(0.92, 0.90, 0.93), glow=(1.00, 0.74, 0.30),
+                     dark=(0.09, 0.06, 0.09), hair=(0.95, 0.52, 0.68)),
+         weapon='cannon', head='visor', twintail=True, skirt=True, bulk=0.82, leg=1.04),
 ]
 
 SKINS = [
@@ -239,6 +281,8 @@ def build(spec, offset_x=0.0, materials=None):
         'glow': mat(spec['tag'], 'glow', spec['colors']['glow'], 0.30, emit=1.5),
         'dark': mat(spec['tag'], 'dark', spec['colors']['dark'], 0.30),
     }
+    if 'hair' in spec['colors'] and 'hair' not in c:
+        c['hair'] = mat(spec['tag'], 'hair', spec['colors']['hair'], 0.15)
     tag = spec['tag']
     bulk = spec.get('bulk', 1.0)
     leg = spec.get('leg', 1.0)
@@ -251,6 +295,11 @@ def build(spec, offset_x=0.0, materials=None):
     head(tag, c, 0, kind=spec.get('head', 'visor'))
     if spec.get('crown'):
         crown(tag, c, 0)
+    if spec.get('twintail'):
+        hair_twintail(tag, c, 0)
+        goggles(tag, c, 0)
+    if spec.get('skirt'):
+        skirt(tag, c, 0, bulk=bulk)
     WEAPONS[spec['weapon']](tag, c, 0)
     # 仅平移本次新建的物体
     if offset_x:
