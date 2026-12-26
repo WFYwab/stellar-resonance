@@ -29,7 +29,7 @@ def main():
     # 启动本地 HTTP 服务器（随机端口）
     httpd = HTTPServer(('127.0.0.1', 0), QuietHandler)
     port = httpd.server_address[1]
-    url = f'http://127.0.0.1:{port}/index3d.html'
+    url = f'http://127.0.0.1:{port}/star3d.html'
 
     server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     server_thread.start()

@@ -23,12 +23,14 @@ if old_script not in html:
     raise SystemExit("ERROR: import line not found in index3d.html")
 html = html.replace(old_script, three_block, 1)
 
-# 2) 注入 Blender 模型数据
+# 2) 注入 Blender 模型数据（全部英雄与皮肤）
+import glob
 parts = []
-for tag in ("zg", "sy"):
-    path = os.path.join(MODELS, "hero_%s.json" % tag)
-    if not os.path.exists(path):
-        raise SystemExit("ERROR: missing " + path)
+files = sorted(glob.glob(os.path.join(MODELS, "hero_*.json")))
+if not files:
+    raise SystemExit("ERROR: no hero models found in " + MODELS)
+for path in files:
+    tag = os.path.basename(path)[5:-5]
     parts.append('"%s":%s' % (tag, open(path, encoding="utf-8").read()))
 models_js = "const HERO_MODELS = {%s};" % ",".join(parts)
 

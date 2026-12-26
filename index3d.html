@@ -72,6 +72,14 @@
   #menu .sub { color: #8899bb; font-size: 15px; margin-bottom: 36px; letter-spacing: 4px; }
   .menu-btn { padding: 14px 48px; font-size: 18px; background: linear-gradient(135deg, #2a4a8a, #4a6aaa); border: 1px solid #5fb0ff; border-radius: 8px; color: #fff; cursor: pointer; margin: 8px; transition: all 0.2s; letter-spacing: 4px; }
   .menu-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(95,176,255,0.4); }
+  /* 英雄选择 */
+  #heroPick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 760px; margin: 18px 0 6px; }
+  .hp-card { background: rgba(15,22,40,0.85); border: 1px solid #2a3a5a; border-radius: 8px; padding: 8px 6px; cursor: pointer; text-align: center; transition: all 0.15s; }
+  .hp-card:hover { border-color: #7ec8ff; transform: translateY(-2px); }
+  .hp-card.sel { border-color: #ffcc44; box-shadow: 0 0 12px rgba(255,204,68,0.45); background: rgba(40,34,16,0.85); }
+  .hp-card b { display: block; font-size: 13px; color: #aaccff; letter-spacing: 1px; }
+  .hp-card span { display: block; font-size: 10px; color: #779; margin-top: 3px; }
+  .hp-card.sel b { color: #ffdd88; }
   #howto { max-width: 720px; margin-top: 26px; background: rgba(15,22,40,0.7); border: 1px solid #2a3a5a; border-radius: 10px; padding: 18px; font-size: 13px; line-height: 1.9; color: #aabbdd; display: none; }
   #howto.show { display: block; }
   #howto h3 { color: #7ec8ff; margin-bottom: 8px; }
@@ -168,6 +176,7 @@
     <h1>星枢共振</h1>
     <div class="tag3d">3 D 版</div>
     <div class="sub">孤 枢 竞 锋 · 1 v 1</div>
+    <div id="heroPick"></div>
     <button class="menu-btn" id="btnStart">开始对战</button>
     <button class="menu-btn" id="btnHow">玩法说明</button>
     <div id="howto">
@@ -236,24 +245,85 @@ const WAYPOINTS = {
   bot: [ [-54,0,2],[-30,0,18],[-2,3,24],[28,6,18],[54,0,2],[57,0,0] ],
 };
 
-const HERO_PLAYER = {
-  name: '脉导·逐光', modelTag: 'zg', hp: 3200, speed: 9.8, atkDmg: 90, atkCd: 0.4,
-  skills: [
-    { name: '星隙冲刺', icon: '✦', cd: 6,  pulse: 15, load: 10, desc: '向镜头方向疾冲 8m，可穿越战场间隙' },
-    { name: '脉动冲击', icon: '◉', cd: 9,  pulse: 25, load: 20, desc: '以自身为中心爆发，220 伤害并击退周围敌人' },
-    { name: '牵脉锁链', icon: '⌁', cd: 12, pulse: 20, load: 25, desc: '链接 14m 内敌方英雄 3 秒：持续伤害并减速 40%' },
-    { name: '星涌贯冲', icon: '☄', cd: 40, pulse: 40, load: 35, desc: '释放贯穿星涌，对直线路径造成 450 伤害' },
-  ],
+// ==================== 原创英雄名册（模型来自 Blender 批量生成） ====================
+const HERO_ROSTER = [
+  { key: 'zg', name: '脉导·逐光', role: '星辉法师', modelTag: 'zg', hp: 3200, speed: 9.8, atkDmg: 90, atkCd: 0.4,
+    skills: [
+      { name: '星隙冲刺', icon: '✦', cd: 6,  pulse: 15, load: 10, range: 3,  dmg: 90,  desc: '向镜头方向疾冲，穿越战场间隙' },
+      { name: '脉动冲击', icon: '◉', cd: 9,  pulse: 25, load: 20, range: 6,  dmg: 220, desc: '以自身为中心爆发 220 伤害并击退' },
+      { name: '牵脉锁链', icon: '⌁', cd: 12, pulse: 20, load: 25, range: 14, dmg: 80,  desc: '链接 14m 内敌方英雄 3 秒：持续伤害并减速' },
+      { name: '星涌贯冲', icon: '☄', cd: 40, pulse: 40, load: 35, range: 99, dmg: 450, desc: '释放贯穿星涌，直线造成 450 伤害' },
+    ] },
+  { key: 'sy', name: '荧猎·碎萤', role: '荧火刺客', modelTag: 'sy', hp: 2900, speed: 10.6, atkDmg: 105, atkCd: 0.36,
+    skills: [
+      { name: '碎萤突袭', icon: '✦', cd: 5,  pulse: 14, load: 10, range: 3.5,  dmg: 150, desc: '向前突袭并斩出荧火' },
+      { name: '荧爆弹',   icon: '◉', cd: 8,  pulse: 22, load: 18, range: 10,   dmg: 260, desc: '投出荧爆弹，范围 3.5m 爆炸' },
+      { name: '猎影牵',   icon: '⌁', cd: 11, pulse: 18, load: 22, range: 12,   dmg: 120, desc: '钩住敌人并拉向自己' },
+      { name: '荧潮降临', icon: '☄', cd: 45, pulse: 40, load: 35, range: 99,   dmg: 520, desc: '萤火暴涨，重创直线上的敌人' },
+    ] },
+  { key: 'yb', name: '砚星·守碑', role: '星碑重卫', modelTag: 'yb', hp: 4300, speed: 8.4, atkDmg: 76, atkCd: 0.55,
+    skills: [
+      { name: '碑起',   icon: '✦', cd: 8,  pulse: 16, load: 12, range: 3,  dmg: 70,  desc: '短距离侧移并举盾' },
+      { name: '镇碑震', icon: '◉', cd: 10, pulse: 24, load: 20, range: 7,  dmg: 190, desc: '重盾砸地，7m 内击退' },
+      { name: '星碑锁', icon: '⌁', cd: 14, pulse: 22, load: 24, range: 12, dmg: 70,  desc: '以星碑锁链牵制敌人' },
+      { name: '砚星壁', icon: '☄', cd: 42, pulse: 38, load: 32, range: 99, dmg: 380, desc: '推出一道星碑冲击波' },
+    ] },
+  { key: 'xy', name: '弦月·引潮', role: '潮汐弓手', modelTag: 'xy', hp: 2750, speed: 9.4, atkDmg: 112, atkCd: 0.42,
+    skills: [
+      { name: '弦步',   icon: '✦', cd: 7,  pulse: 14, load: 10, range: 3,  dmg: 80,  desc: '借弦反冲后撤位移' },
+      { name: '潮弦散', icon: '◉', cd: 9,  pulse: 22, load: 18, range: 8,  dmg: 230, desc: '散射潮弦，近身爆发' },
+      { name: '引潮索', icon: '⌁', cd: 12, pulse: 18, load: 20, range: 16, dmg: 75,  desc: '16m 引潮索，减速并持续伤害' },
+      { name: '满月贯', icon: '☄', cd: 38, pulse: 36, load: 30, range: 99, dmg: 470, desc: '满月一箭，贯穿直线敌人' },
+    ] },
+  { key: 'rl', name: '熔律·铸心', role: '星炉战匠', modelTag: 'rl', hp: 3600, speed: 9.0, atkDmg: 96, atkCd: 0.46,
+    skills: [
+      { name: '炉踏',   icon: '✦', cd: 7,  pulse: 15, load: 11, range: 3,  dmg: 95,  desc: '炉心喷发向前冲锋' },
+      { name: '铸心锤', icon: '◉', cd: 10, pulse: 26, load: 22, range: 6,  dmg: 240, desc: '巨锤砸地，6m 内重击' },
+      { name: '熔链',   icon: '⌁', cd: 13, pulse: 20, load: 24, range: 13, dmg: 95,  desc: '熔火锁链束缚敌人' },
+      { name: '星炉开炉', icon: '☄', cd: 44, pulse: 40, load: 34, range: 99, dmg: 430, desc: '开启星炉，喷出熔流' },
+    ] },
+  { key: 'yz', name: '影篆·缄言', role: '篆文影刺', modelTag: 'yz', hp: 2650, speed: 11.0, atkDmg: 118, atkCd: 0.34,
+    skills: [
+      { name: '篆影闪', icon: '✦', cd: 5,  pulse: 13, load: 9,  range: 3,  dmg: 120, desc: '化作篆影瞬步' },
+      { name: '缄言斩', icon: '◉', cd: 8,  pulse: 21, load: 17, range: 6,  dmg: 250, desc: '环身篆刃齐发' },
+      { name: '影篆缚', icon: '⌁', cd: 11, pulse: 17, load: 20, range: 12, dmg: 110, desc: '篆文缠身，减速并持续伤害' },
+      { name: '万篆归寂', icon: '☄', cd: 40, pulse: 38, load: 32, range: 99, dmg: 500, desc: '万篆齐鸣，贯穿斩击' },
+    ] },
+  { key: 'cm', name: '潮鸣·鼓澜', role: '律动咏者', modelTag: 'cm', hp: 3050, speed: 9.2, atkDmg: 85, atkCd: 0.44,
+    skills: [
+      { name: '澜步',   icon: '✦', cd: 6,  pulse: 14, load: 10, range: 3,  dmg: 70,  desc: '踏澜而行的短距位移' },
+      { name: '鸣潮',   icon: '◉', cd: 9,  pulse: 23, load: 19, range: 7,  dmg: 205, desc: '鸣潮震荡，7m 内击退' },
+      { name: '共鸣索', icon: '⌁', cd: 12, pulse: 19, load: 22, range: 15, dmg: 72,  desc: '15m 共鸣索牵制敌人' },
+      { name: '潮汐律', icon: '☄', cd: 38, pulse: 36, load: 30, range: 99, dmg: 420, desc: '奏起潮汐律，贯穿冲击' },
+    ] },
+  { key: 'pz', name: '磐枢·载岳', role: '山岳载者', modelTag: 'pz', hp: 4500, speed: 8.2, atkDmg: 88, atkCd: 0.6,
+    skills: [
+      { name: '岳跃',   icon: '✦', cd: 8,  pulse: 16, load: 12, range: 3,  dmg: 80,  desc: '以山岳之力前扑' },
+      { name: '载岳拳', icon: '◉', cd: 11, pulse: 27, load: 23, range: 6,  dmg: 265, desc: '巨拳砸地，重击并击退' },
+      { name: '磐锁',   icon: '⌁', cd: 14, pulse: 21, load: 25, range: 12, dmg: 78,  desc: '岩石锁链拖拽敌人' },
+      { name: '磐枢落', icon: '☄', cd: 46, pulse: 41, load: 35, range: 99, dmg: 400, desc: '山岳崩落，贯穿碾碎' },
+    ] },
+];
+
+// 皮肤：同一英雄的换色模型
+const SKIN_VARIANTS = {
+  zg_frost: { base: 'zg', name: '逐光·霜夜', role: '皮肤' },
+  sy_ember: { base: 'sy', name: '碎萤·赤潮', role: '皮肤' },
 };
-const HERO_AI = {
-  name: '荧猎·碎萤', modelTag: 'sy', hp: 3000, speed: 8.4, atkDmg: 70, atkCd: 0.9,
-  skills: [
-    { name: '碎萤斩', cd: 5,  range: 3.5, dmg: 160 },
-    { name: '荧爆弹', cd: 8,  range: 10,  dmg: 240 },
-    { name: '猎影牵', cd: 13, range: 12,  dmg: 100 },
-    { name: '荧潮降临', cd: 45, range: 99, dmg: 0 },
-  ],
-};
+
+const _qs = new URLSearchParams(location.search);
+function heroDefByKey(key) {
+  if (SKIN_VARIANTS[key]) {
+    const b = HERO_ROSTER.find(h => h.key === SKIN_VARIANTS[key].base);
+    return Object.assign({}, b, { key: key, name: SKIN_VARIANTS[key].name, modelTag: key });
+  }
+  return HERO_ROSTER.find(h => h.key === key) || HERO_ROSTER[0];
+}
+const HERO_PLAYER = heroDefByKey(_qs.get('hero') || 'zg');
+const _aiPool = HERO_ROSTER.filter(h => h.key !== HERO_PLAYER.key);
+const HERO_AI = _aiPool[(_qs.get('ai') && _aiPool.findIndex(h => h.key === _qs.get('ai')) >= 0)
+  ? _aiPool.findIndex(h => h.key === _qs.get('ai'))
+  : Math.floor(Math.random() * _aiPool.length)];
 
 const RUNES = [
   { id:'r1', tier:'base', name:'驰脉纹', fx:{speed:0.08}, desc:'移动速度 +8%' },
@@ -700,36 +770,38 @@ class Hero {
     this.dashDir.copy(dir); this.dashT = 0.18;
     spawnRingFx(this.pos, TEAM_COLOR[this.team], 2);
   }
-  cast1() { // 脉动冲击
+  cast1() { // 脉动冲击（数值随英雄变化）
     spawnRingFx(this.pos, TEAM_COLOR[this.team], 6);
-    const r = 6, self = this;
+    const dmg = this.def.skills[1].dmg || 220;
+    const r = this.def.skills[1].range || 6, self = this;
     for (const h of heroes) {
       if (h === self || h.dead || h.team === self.team) continue;
       if (h.pos.distanceTo(self.pos) < r + 0.6) {
-        dealDamage(h, 220, self);
+        dealDamage(h, dmg, self);
         const kd = h.pos.clone().sub(self.pos).setY(0).normalize().multiplyScalar(10);
         h.kb.add(kd);
       }
     }
     for (const f of flows) {
       if (f.dead || f.team === self.team) continue;
-      if (f.pos.distanceTo(self.pos) < r) { dealDamage(f, 220, self); const kd = f.pos.clone().sub(self.pos).setY(0).normalize().multiplyScalar(8); f.kb.add(kd); }
+      if (f.pos.distanceTo(self.pos) < r) { dealDamage(f, dmg, self); const kd = f.pos.clone().sub(self.pos).setY(0).normalize().multiplyScalar(8); f.kb.add(kd); }
     }
-    for (const m of mobs) if (m.alive && m.mesh.position.distanceTo(self.pos) < r + 1.4) m.takeDamage(220 * (1 + (this.fx.flowDmg || 0)), self);
+    for (const m of mobs) if (m.alive && m.mesh.position.distanceTo(self.pos) < r + 1.4) m.takeDamage(dmg * (1 + (this.fx.flowDmg || 0)), self);
   }
   cast2() { // 牵脉锁链
-    let best = null, bd = 14;
+    const sk = this.def.skills[2];
+    let best = null, bd = sk.range || 14;
     for (const h of heroes) {
       if (h === this || h.dead || h.team === this.team) continue;
       const d = h.pos.distanceTo(this.pos);
       if (d < bd) { bd = d; best = h; }
     }
     if (!best) { if (!this.isAI) toast('范围内无敌方英雄'); this.skillCds[2] = 1; this.pulse += 20; this.load = Math.max(0, this.load - 25); return; }
-    links.push({ from: this, to: best, t: 3, line: makeLinkLine(TEAM_COLOR[this.team]) });
+    links.push({ from: this, to: best, t: 3, line: makeLinkLine(TEAM_COLOR[this.team]), dot: sk.dmg || 80 });
   }
   cast3() { // 星涌贯冲
     const dir = this.isAI ? dirTo(this, player.pos) : camForward();
-    spawnProjectile(this, dir, 450, { speed: 26, life: 0.85, radius: 1.9, pierce: true, wide: true, color: 0xbb88ff });
+    spawnProjectile(this, dir, this.def.skills[3].dmg || 450, { speed: 26, life: 0.85, radius: 1.9, pierce: true, wide: true, color: 0xbb88ff });
   }
   // —— AI 技能 ——
   aiCast(i, target) {
@@ -747,9 +819,14 @@ class Hero {
       const pull = this.pos.clone().sub(target.pos).setY(0).normalize().multiplyScalar(14);
       target.kb.add(pull);
       links.push({ from: this, to: target, t: 0.35, line: makeLinkLine(0xff6655), noDot: true });
-    } else if (i === 3) { // 荧潮降临：强化所有敌方流荧
-      for (const f of flows) if (f.team === 'enemy' && !f.dead) f.boostT = 12;
-      toast('敌方释放荧潮：流荧全体强化！');
+    } else if (i === 3) { // 终极技
+      if (sk.dmg > 0) {
+        const dir = dirTo(this, target.pos);
+        spawnProjectile(this, dir, sk.dmg, { speed: 24, life: 1.0, radius: 2.0, pierce: true, wide: true, color: 0xff6644 });
+      } else {
+        for (const f of flows) if (f.team === 'enemy' && !f.dead) f.boostT = 12;
+        toast('敌方释放荧潮：流荧全体强化！');
+      }
     }
   }
   update(dt) {
@@ -1060,7 +1137,7 @@ function updateLinks(dt) {
       continue;
     }
     if (!l.noDot) {
-      dealDamage(l.to, 80 * dt, l.from);
+      dealDamage(l.to, (l.dot || 80) * dt, l.from);
       l.to.slow = 0.4; l.to.slowT = 0.2;
     }
     const posAttr = l.line.geometry.attributes.position;
@@ -1458,6 +1535,7 @@ function startGame() {
   document.getElementById('menu').style.display = 'none';
   document.getElementById('crosshair').style.display = 'block';
   game.state = 'playing';
+  setT('heroName', player.def.name);
   if (!demoMode) canvas.requestPointerLock();
   toast('占领脉节点，积累共振值！');
 }
@@ -1478,6 +1556,23 @@ function endGame(winner, reason) {
 }
 document.getElementById('btnStart').onclick = startGame;
 document.getElementById('btnHow').onclick = () => document.getElementById('howto').classList.toggle('show');
+
+// 英雄选择：切换时带参数重载，确保英雄在构建前就确定
+function renderHeroPick() {
+  const wrap = document.getElementById('heroPick');
+  if (!wrap) return;
+  const list = HERO_ROSTER.concat(Object.keys(SKIN_VARIANTS).map(k => ({
+    key: k, name: SKIN_VARIANTS[k].name, role: '皮肤'
+  })));
+  wrap.innerHTML = list.map(h =>
+    `<div class="hp-card${h.key === HERO_PLAYER.key ? ' sel' : ''}" data-key="${h.key}">
+       <b>${h.name}</b><span>${h.role || ''}</span>
+     </div>`).join('');
+  wrap.querySelectorAll('.hp-card').forEach(c => {
+    c.onclick = () => { location.search = '?hero=' + c.dataset.key; };
+  });
+}
+renderHeroPick();
 
 // 演示模式：URL 带 ?demo=1 时自动开始并由 AI 操控玩家英雄
 let demoMode = false;
